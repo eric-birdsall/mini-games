@@ -36,13 +36,13 @@ First-person and third-person games played in the 3D backyard. Choose Practice, 
 - **Goal:** Toss the potato onto the other player's half before it sneezes confetti. Whoever has it (or has it on their side) when it goes off gives the other player a point. First to 2 rounds.
 - **Controls:** WASD to move, walk up to the potato to pick it up, throw to toss it across.
 
-### Breakout (keyboard only)
+### Breakout
 - **Goal:** Run as far as you can down a three-lane orchard course. You run on your own and speed up as you go. Jump the low logs and switch lanes around the tall hay bales.
-- **Controls:** A / D (or left / right) to change lanes, Space to jump.
+- **Controls:** A / D (or left / right) to change lanes, Space to jump. On a touch screen, swipe left or right to change lanes and tap (or swipe up) to jump; the round button bottom left pauses.
 
-### Boulder Dash (keyboard only)
+### Boulder Dash
 - **Goal:** Race up a steep channel while boulders roll down. Big grey boulders fill the channel, so duck into a lit recess; orange ones roll down one side, so step to the other. First to the top wins.
-- **Controls:** WASD to move, Shift to sprint.
+- **Controls:** WASD or left stick to move, Space to jump. On a touch screen, drag anywhere to move and press the round Jump button bottom right; the round button bottom left pauses.
 
 ### Sprinkler Dodge
 - **Goal:** Sprinklers pop up inside yellow warning circles. Get out of the circle before they spray. More sprinklers each wave. Last one dry wins.

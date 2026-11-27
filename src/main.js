@@ -247,7 +247,7 @@ $("#app").innerHTML = `
   )}</div></div></div><div class="menu-step game-step"><div class="choice-row two" data-nav-row data-nav-choice role="group" aria-label="Game"><button class="choice" data-game="splash" aria-pressed="false"><strong>Splash</strong><small>Kid-friendly: water balloons. ${CONFIG.splashHits} splashes and you're soaked.</small></button><button class="choice" data-game="hotpotato" aria-pressed="false"><strong>Hot Potato</strong><small>One silly potato! Toss it across before it sneezes confetti. First to 2 rounds.</small></button><button class="choice" data-game="breakout" aria-pressed="false"><strong>Breakout</strong><small>Auto run down three lanes, faster as you go. Jump logs and dodge hay bales. How far can you go?</small></button><button class="choice" data-game="boulders" aria-pressed="false"><strong>Boulder Dash</strong><small>Party: race up a steep channel as boulders roll down. Duck into the recesses, dash for the next. First to the top.</small></button><button class="choice" data-game="sprinklers" aria-pressed="false"><strong>Sprinkler Dodge</strong><small>Dodge pop-up sprinklers in a compact yard. More spray each wave. Last one dry wins!</small></button><button class="choice" data-game="livewire" aria-pressed="false"><strong>Beach Ball Dodge</strong><small>Bots throw beach balls straight across the pool. Step out of their path to stay on the float. Last one dry wins.</small></button></div></div><div class="menu-go"><div class="step-label">START</div><div id="menu-summary"></div><button class="primary" id="deploy">START PRACTICE ${icon("arrow")}</button><div id="join-row" data-nav-row hidden><span>OR JOIN A FRIEND'S MATCH</span><input id="room-code" maxlength="6" placeholder="CODE" aria-label="Room code"><button id="join" class="secondary">JOIN ${icon("arrow", 16)}</button></div><div id="home-error" class="error"></div></div><div class="menu-links" data-nav-row><button class="text-button" id="menu-controls">CONTROLS &amp; SETTINGS</button><button class="text-button" id="menu-manual">FIELD MANUAL</button><button class="text-button" id="menu-builder">MAP BUILDER</button><span class="micro"><span class="status-dot"></span><span id="pad-status">CONTROLLER: PRESS ANY BUTTON</span></span></div></section></main>
 
 <section id="purchase" class="panel-screen" hidden><div class="purchase-heading"><div><div class="eyebrow" id="loadout-label">GAME / BACKPACK</div><h2 id="purchase-title">Pack your bag</h2><div class="role-chip" id="role-chip"></div><p id="purchase-description"></p></div></div><div class="purchase-body"><aside class="loadout-side"><div class="section-label">YOUR BACKPACK</div><div class="credits" id="credits-block"><div><span id="credits">1,000</span><span class="credit-unit">CR LEFT</span></div><div class="credit-bar"><i id="credit-spent"></i></div><small id="credit-note"></small></div><ul id="loadout-list" data-nav-row></ul><div class="room-label" id="room-label">SESSION CODE <strong id="session-code"></strong><button id="copy-code" class="text-button">COPY ↗</button></div></aside><div class="shop"><div class="shop-top"><span>MISSION EQUIPMENT</span><span id="shop-privacy">YOUR PURCHASES ARE PRIVATE ${icon("shield", 15)}</span><span id="training-fill" hidden><button data-fill="all" class="text-button">TAKE ALL</button><button data-fill="none" class="text-button">CLEAR ALL</button></span></div><div id="gadget-grid"></div><div id="bot-loadout" hidden></div><div class="shop-note">${icon("eye", 17)} Pack a Smoke Puff, Glitter Popper, Peek-a-Boo Ball or Door Stopper.</div></div><aside id="gadget-detail" class="gadget-detail" aria-live="polite"></aside></div><footer class="purchase-footer"><div><span class="status-dot"></span><span id="footer-credits"></span><span id="ready-status">RESET CREDITS EACH ROUND · NO PERSISTENT PROGRESSION</span></div><button id="walk-around" class="secondary">WALK AROUND ↗</button><button id="ready" class="primary">PACK BACKPACK ${icon("arrow")}</button></footer></section>
-<div id="hud" hidden><div id="touch-stick" aria-hidden="true"><span></span></div><button id="touch-pause" aria-label="Pause">${icon("pause", 22)}</button><div id="flash-veil"></div><div id="splash-veil"></div><div id="chase-veil"></div><div id="climb" hidden><div class="climb-track"><i id="climb-them"></i><i id="climb-you"></i></div><div class="climb-label"><strong id="climb-height">0 M</strong><span id="climb-of">OF 130</span><span id="climb-hits">0 HITS</span></div></div><div id="livewire" hidden><div class="lw-wave"><span>WAVE</span><strong id="lw-wave">1</strong><time id="lw-time">00:00</time></div><div class="lw-row" id="lw-you"><i></i><span>YOU</span><b>0 BUMPS</b></div><div class="lw-row" id="lw-them"><i></i><span>BOT</span><b>0 BUMPS</b></div></div><div id="boulder-warn" hidden><b id="boulder-lane"><i></i><i></i></b><span id="boulder-text">BOULDER</span></div><div id="chase" hidden><div class="chase-label"><span id="chase-who">BREAKOUT</span><strong id="chase-gap">JUMP LOGS · DODGE HAY</strong><span id="chase-run">0 M</span></div></div><div id="soaked-card" hidden>Soaked!<small>You're out. Great try!</small></div><div class="hud-top"><div class="objective"><span id="phase-tag">INFILTRATION</span><div id="objective-text">RAISE THE FLAG</div><small id="round-info">TRAINING GROUND 09</small></div><div class="timer"><span class="status-dot"></span><strong id="timer">04:00</strong><span id="team-tag">INFILTRATOR</span></div></div><div id="crosshair"><span></span><span></span><span></span><span></span></div><div id="compass" aria-hidden="true"><div class="compass-strip"></div><div class="compass-marks"></div><i class="compass-caret"></i></div><div id="bearing">000°</div><div id="camera-banner" hidden>LIVE / CAM 01 <span>KEEP AN INTRUDER IN FRAME TO TAG THEM</span></div><div id="center-feedback"><div id="alert" hidden></div><div id="progress-area" hidden><span id="progress-label"></span><div class="progress-track"><i id="progress-bar"></i></div></div><div id="interaction"></div></div><canvas id="minimap" width="200" height="200"></canvas><div class="map-caption" id="map-caption">THE COMPOUND</div><div id="equipment-bar"></div><div id="stance" data-stance="stand"><div class="stance-icons">${Object.entries(
+<div id="hud" hidden><div id="touch-stick" aria-hidden="true"><span></span></div><button id="touch-pause" aria-label="Pause">${icon("pause", 22)}</button><button id="touch-jump" aria-label="Jump">JUMP</button><div id="flash-veil"></div><div id="splash-veil"></div><div id="chase-veil"></div><div id="climb" hidden><div class="climb-track"><i id="climb-them"></i><i id="climb-you"></i></div><div class="climb-label"><strong id="climb-height">0 M</strong><span id="climb-of">OF 130</span><span id="climb-hits">0 HITS</span></div></div><div id="livewire" hidden><div class="lw-wave"><span>WAVE</span><strong id="lw-wave">1</strong><time id="lw-time">00:00</time></div><div class="lw-row" id="lw-you"><i></i><span>YOU</span><b>0 BUMPS</b></div><div class="lw-row" id="lw-them"><i></i><span>BOT</span><b>0 BUMPS</b></div></div><div id="boulder-warn" hidden><b id="boulder-lane"><i></i><i></i></b><span id="boulder-text">BOULDER</span></div><div id="chase" hidden><div class="chase-label"><span id="chase-who">BREAKOUT</span><strong id="chase-gap">JUMP LOGS · DODGE HAY</strong><span id="chase-run">0 M</span></div></div><div id="soaked-card" hidden>Soaked!<small>You're out. Great try!</small></div><div class="hud-top"><div class="objective"><span id="phase-tag">INFILTRATION</span><div id="objective-text">RAISE THE FLAG</div><small id="round-info">TRAINING GROUND 09</small></div><div class="timer"><span class="status-dot"></span><strong id="timer">04:00</strong><span id="team-tag">INFILTRATOR</span></div></div><div id="crosshair"><span></span><span></span><span></span><span></span></div><div id="compass" aria-hidden="true"><div class="compass-strip"></div><div class="compass-marks"></div><i class="compass-caret"></i></div><div id="bearing">000°</div><div id="camera-banner" hidden>LIVE / CAM 01 <span>KEEP AN INTRUDER IN FRAME TO TAG THEM</span></div><div id="center-feedback"><div id="alert" hidden></div><div id="progress-area" hidden><span id="progress-label"></span><div class="progress-track"><i id="progress-bar"></i></div></div><div id="interaction"></div></div><canvas id="minimap" width="200" height="200"></canvas><div class="map-caption" id="map-caption">THE COMPOUND</div><div id="equipment-bar"></div><div id="stance" data-stance="stand"><div class="stance-icons">${Object.entries(
   STANCES,
 )
   .map(
@@ -1435,8 +1435,8 @@ if (kidView) {
 if (launchers[savedGame]) pickGame(savedGame);
 // On a touch device (phone or tablet), the games with no touch controls are
 // greyed out and can't be picked: the arena games (WASD + mouse look; not
-// the overhead dodge games, which have a drag stick),
-// Slipstream and Loop & Glide.
+// the overhead dodge games or Boulder Dash, which have a drag stick, or
+// Breakout, which steers with swipes), Slipstream and Loop & Glide.
 if (window.matchMedia?.("(pointer: coarse)").matches) {
   const entries = [...document.querySelectorAll("#home [data-game]")];
   for (const entry of entries) {
@@ -3352,6 +3352,10 @@ function enterArena() {
   lockState();
   // The overhead game needs movement keys, not a captured mouse.
   if (["livewire", "sprinklers"].includes(state?.party?.kind)) return;
+  // Breakout's camera is fixed, so on a touch screen there's no mouse to
+  // capture: swipes steer it (swipeGame below).
+  // Boulder Dash's camera faces up the channel by itself: the stick moves you.
+  if ((swipeGame() || stickGame()) && lastPointer === "touch") return;
   try {
     const request = world.renderer.domElement.requestPointerLock();
     request?.catch(() => {
@@ -3528,6 +3532,7 @@ function markRow(el) {
 document.addEventListener("focusin", (e) => markRow(e.target));
 function pauseGame() {
   liftStick();
+  touchJumpUntil = 0;
   sprintLatched = false;
   controlsEnabled = false;
   input.clear();
@@ -3865,13 +3870,17 @@ function refreshPrompts() {
     l = (a) => `<kbd>${input.label(a)}</kbd>`;
   document.body.classList.toggle("touch-input", touch);
   $(".hud-bottom").innerHTML =
-    touch && overheadGame()
-      ? `<span>DRAG ANYWHERE TO MOVE &nbsp; <kbd>❚❚</kbd> PAUSE</span>`
-      : state?.party?.kind === "livewire"
-        ? `<span>${pad ? "<kbd>LS</kbd>" : `${l("forward")}${l("left")}${l("back")}${l("right")}`} MOVE &nbsp; ${l("pause")} PAUSE</span>`
-        : ["sprinklers", "boulders"].includes(state?.party?.kind)
-          ? `<span>${pad ? "<kbd>LS</kbd>" : `${l("forward")}${l("left")}${l("back")}${l("right")}`} MOVE &nbsp; ${l("jump")} JUMP &nbsp; ${l("pause")} PAUSE</span>`
-          : `<span>${pad ? "<kbd>LS</kbd> MOVE" : `${l("forward")}${l("left")}${l("back")}${l("right")} MOVE`} &nbsp; ${pad ? "<kbd>RS</kbd>" : `${l("lookUp")}${l("lookLeft")}${l("lookDown")}${l("lookRight")}`} LOOK &nbsp; ${l("sprint")} SPRINT &nbsp; ${l("stance")} CROUCH / HOLD PRONE</span><span>${l("jump")} JUMP / HOLD CLAMBER &nbsp; ${l("interact")} INTERACT &nbsp; ${l("use")} USE &nbsp; ${input.label("ping") === "—" ? "" : `${l("ping")} PING &nbsp; `}${input.label("settings") === "—" ? "" : `${l("settings")} CONTROLS &nbsp; `}${l("pause")} PAUSE &nbsp; ${l("developer")} DEV</span>`;
+    touch && state?.party?.kind === "boulders"
+      ? `<span>DRAG ANYWHERE TO MOVE &nbsp; JUMP BUTTON TO JUMP &nbsp; <kbd>❚❚</kbd> PAUSE</span>`
+      : touch && stickGame()
+        ? `<span>DRAG ANYWHERE TO MOVE &nbsp; <kbd>❚❚</kbd> PAUSE</span>`
+        : touch && swipeGame()
+          ? `<span>SWIPE LEFT / RIGHT TO SWITCH LANES &nbsp; TAP TO JUMP &nbsp; <kbd>❚❚</kbd> PAUSE</span>`
+          : state?.party?.kind === "livewire"
+            ? `<span>${pad ? "<kbd>LS</kbd>" : `${l("forward")}${l("left")}${l("back")}${l("right")}`} MOVE &nbsp; ${l("pause")} PAUSE</span>`
+            : ["sprinklers", "boulders"].includes(state?.party?.kind)
+              ? `<span>${pad ? "<kbd>LS</kbd>" : `${l("forward")}${l("left")}${l("back")}${l("right")}`} MOVE &nbsp; ${l("jump")} JUMP &nbsp; ${l("pause")} PAUSE</span>`
+              : `<span>${pad ? "<kbd>LS</kbd> MOVE" : `${l("forward")}${l("left")}${l("back")}${l("right")} MOVE`} &nbsp; ${pad ? "<kbd>RS</kbd>" : `${l("lookUp")}${l("lookLeft")}${l("lookDown")}${l("lookRight")}`} LOOK &nbsp; ${l("sprint")} SPRINT &nbsp; ${l("stance")} CROUCH / HOLD PRONE</span><span>${l("jump")} JUMP / HOLD CLAMBER &nbsp; ${l("interact")} INTERACT &nbsp; ${l("use")} USE &nbsp; ${input.label("ping") === "—" ? "" : `${l("ping")} PING &nbsp; `}${input.label("settings") === "—" ? "" : `${l("settings")} CONTROLS &nbsp; `}${l("pause")} PAUSE &nbsp; ${l("developer")} DEV</span>`;
   $("#resume").innerHTML =
     `${pad ? input.label("pause") + " / " + input.label("jump") + " · " : ""}GO PLAY ${icon("arrow")}`;
   $("#manual-controls").innerHTML =
@@ -3883,9 +3892,13 @@ function refreshPrompts() {
       ? `Dodge the spray! ${touch ? "Drag anywhere on the yard to move." : "Move with WASD or the left stick."} The camera stays fixed above the yard.`
       : state?.party?.kind === "livewire"
         ? `Dodge the beach balls! ${touch ? "Drag anywhere on the pool to step out of their path." : "Move with WASD or the left stick to step out of their path."}`
-        : pad
-          ? "Use LS to move and RS to look. Menu resumes; A selects."
-          : "Click to enter the yard. Use your configured mouse or look keys.";
+        : touch && swipeGame()
+          ? "Swipe left or right to switch lanes. Tap or swipe up to jump."
+          : touch && state?.party?.kind === "boulders"
+            ? "Drag anywhere to run up the channel and duck into the recesses. The Jump button jumps."
+            : pad
+              ? "Use LS to move and RS to look. Menu resumes; A selects."
+              : "Click to enter the yard. Use your configured mouse or look keys.";
   $("#controls-button").textContent =
     input.label("settings") === "—"
       ? "CONTROLS"
@@ -3894,11 +3907,11 @@ function refreshPrompts() {
     .querySelectorAll("[data-equip] kbd")
     .forEach((el, i) => (el.textContent = input.label("slot" + (i + 1))));
 }
-// Touch: the overhead games (Beach Ball Dodge, Sprinkler Dodge) get a
-// floating drag stick wherever a finger presses on the field. A tap also
+// Touch: the overhead games (Beach Ball Dodge, Sprinkler Dodge) and Boulder
+// Dash (camera behind you, facing up the channel) get a floating drag stick wherever a finger presses on the field. A tap also
 // fires compatibility mouse events, so the pointer type decides the device.
-function overheadGame() {
-  return ["livewire", "sprinklers"].includes(state?.party?.kind);
+function stickGame() {
+  return ["livewire", "sprinklers", "boulders"].includes(state?.party?.kind);
 }
 let lastPointer = window.matchMedia?.("(pointer: coarse)").matches
   ? "touch"
@@ -3932,7 +3945,7 @@ function liftStick(e) {
       e.pointerType === "mouse" ||
       stickTouch ||
       !controlsEnabled ||
-      !overheadGame()
+      !stickGame()
     )
       return;
     e.preventDefault();
@@ -3964,6 +3977,72 @@ function liftStick(e) {
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
     canvas.addEventListener(type, liftStick);
+}
+// Touch: Breakout runs on its own, so a swipe left or right moves one lane
+// over (the server takes a fresh push on side, not a hold) and a tap or a
+// swipe up jumps. Each is a short pulse long enough for the 30 Hz input send.
+function swipeGame() {
+  return state?.party?.kind === "breakout";
+}
+const SWIPE_MIN = 28,
+  PULSE_MS = 140;
+var touchJumpUntil = 0, // var: the input send may run before this line does
+  swipeTouch = null,
+  laneTimer = 0;
+function touchJump() {
+  touchJumpUntil = performance.now() + PULSE_MS;
+}
+function touchLane(dir) {
+  clearTimeout(laneTimer);
+  input.touch = { forward: 0, side: dir };
+  laneTimer = setTimeout(() => {
+    input.touch = { forward: 0, side: 0 };
+  }, PULSE_MS);
+}
+{
+  const canvas = world.renderer.domElement;
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" || !controlsEnabled || !swipeGame()) return;
+    e.preventDefault();
+    if (swipeTouch) return;
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {}
+    swipeTouch = { id: e.pointerId, x: e.clientX, y: e.clientY, done: false };
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!swipeTouch || e.pointerId !== swipeTouch.id || swipeTouch.done) return;
+    const dx = e.clientX - swipeTouch.x,
+      dy = e.clientY - swipeTouch.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return;
+    swipeTouch.done = true;
+    if (!controlsEnabled) return;
+    if (Math.abs(dx) > Math.abs(dy)) touchLane(Math.sign(dx));
+    else if (dy < 0) touchJump();
+  });
+  const end = (e) => {
+    if (!swipeTouch || e.pointerId !== swipeTouch.id) return;
+    if (e.type === "pointerup" && !swipeTouch.done && controlsEnabled)
+      touchJump();
+    swipeTouch = null;
+  };
+  for (const type of ["pointerup", "pointercancel"])
+    canvas.addEventListener(type, end);
+}
+// Boulder Dash's Jump button (touch): held for as long as the finger is down.
+{
+  const jumpButton = $("#touch-jump"),
+    release = () => (touchJumpUntil = 0);
+  jumpButton.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (!controlsEnabled) return;
+    try {
+      jumpButton.setPointerCapture(e.pointerId);
+    } catch {}
+    touchJumpUntil = Infinity;
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+    jumpButton.addEventListener(type, release);
 }
 $("#touch-pause").onclick = () => {
   liftStick();
@@ -4133,7 +4212,8 @@ setInterval(() => {
       prone:
         !["sprinklers", "boulders"].includes(state.party?.kind) &&
         stance.stance === "prone",
-      jump: locked && input.held("jump"),
+      jump:
+        locked && (input.held("jump") || performance.now() < touchJumpUntil),
       interact: locked && input.held("interact") && !interactAsUse,
       // On the pause screen; a solo match holds still until you're back.
       paused: inArena() && !locked,
