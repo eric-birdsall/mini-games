@@ -13,7 +13,12 @@ import {
 } from "./released.js";
 import { LocalMatch } from "./localMatch.js";
 import { resultTrophy } from "./gameResults.js";
-import { pauseBar, connectPauseActions, syncMusic } from "./pauseActions.js";
+import {
+  pauseBar,
+  connectPauseActions,
+  syncMusic,
+  setMusicMuted,
+} from "./pauseActions.js";
 import { skipsBackpack } from "../shared/party.js";
 import boulderDashPreview from "./assets/modes/boulder-dash.jpg";
 import sprinklerDodgePreview from "./assets/modes/sprinkler-dodge.jpg";
@@ -65,7 +70,7 @@ import { installSeaSweeper } from "./seaSweeper.js";
 import { installKiteDay } from "./kiteDay.js";
 import { PadBridge, activeGame } from "./padBridge.js";
 import { weaponBlockReason } from "../shared/combat.js";
-import { MUSIC_TRACKS } from "./menuMusic.js";
+import { MUSIC_TRACKS, PICKABLE_TRACKS } from "./menuMusic.js";
 import { createBuilder } from "./builder.js";
 import { registerCustomMap, doorNear } from "../shared/customMap.js";
 import { colorZones } from "./mapColors.js";
@@ -235,7 +240,11 @@ function syncBackdrop() {
 $("#app").innerHTML = `
 <div id="viewport"></div><div class="vignette"></div>
 <header><a class="brand" href="${import.meta.env.BASE_URL}" aria-label="Mini Games home"><span class="brand-mark">M<span></span></span>MINI GAMES<span class="build-tag">PROTOTYPE / 0.1</span></a><nav><span class="status-dot"></span><span id="connection-status">BACKYARD HIDE &amp; SEEK</span><button class="text-button" id="music-mute" aria-pressed="false">MUSIC ON</button><button class="text-button" id="controls-button">CONTROLS</button><button class="text-button" id="help-button">FIELD MANUAL <span>↗</span></button></nav></header>
-<main id="home" data-screen="game"><section class="menu"><div class="screen-head" data-nav-row><button class="text-button" id="menu-back" aria-label="Back to the previous screen">← BACK</button><span id="screen-crumb"></span></div><div class="menu-bar"><div class="menu-step mode-step"><div class="step-label">HOW YOU'RE PLAYING</div><div class="choice-row" data-nav-row role="group" aria-label="How you're playing"><button class="choice selected" data-mode="training" aria-pressed="true"><strong>Practice</strong><small>Just you. Every gadget, no timer</small></button><button class="choice" data-mode="solo" aria-pressed="false"><strong>Against AI</strong><small>Take on a bot opponent</small></button><button class="choice" data-mode="multi" aria-pressed="false"><strong>With Friends</strong><small>Host or join a private match</small></button></div></div><div class="menu-step" id="bot-step"><div class="step-label">DIFFICULTY</div><div class="choice-row" data-nav-row data-nav-choice role="group" aria-label="Difficulty">${Object.entries(
+<main id="home" data-screen="game">${pauseBar("", {
+  player: true,
+  className: "home-bar",
+  navRow: true,
+})}<section class="menu"><div class="screen-head" data-nav-row><button class="text-button" id="menu-back" aria-label="Back to the previous screen">← BACK</button><span id="screen-crumb"></span></div><div class="menu-bar"><div class="menu-step mode-step"><div class="step-label">HOW YOU'RE PLAYING</div><div class="choice-row" data-nav-row role="group" aria-label="How you're playing"><button class="choice selected" data-mode="training" aria-pressed="true"><strong>Practice</strong><small>Just you. Every gadget, no timer</small></button><button class="choice" data-mode="solo" aria-pressed="false"><strong>Against AI</strong><small>Take on a bot opponent</small></button><button class="choice" data-mode="multi" aria-pressed="false"><strong>With Friends</strong><small>Host or join a private match</small></button></div></div><div class="menu-step" id="bot-step"><div class="step-label">DIFFICULTY</div><div class="choice-row" data-nav-row data-nav-choice role="group" aria-label="Difficulty">${Object.entries(
   BOT_LEVEL_TEXT,
 )
   .map(
@@ -354,19 +363,31 @@ showMute();
 
 $("#movement-audio-controls").insertAdjacentHTML(
   "beforebegin",
-  `<div class="section-label">MENU MUSIC</div><label>Track <select id="music-track" aria-label="Menu music track">${Object.entries(
-    MUSIC_TRACKS,
+  `<div class="section-label">MENU MUSIC</div><label>Track <select id="music-track" aria-label="Menu music track">${PICKABLE_TRACKS.map(
+    (id) => `<option value="${id}">${MUSIC_TRACKS[id].name}</option>`,
   )
-    .map(([id, track]) => `<option value="${id}">${track.name}</option>`)
     .join(
       "",
     )}</select></label><small>Plays in menus and loadout. Volume / mute: Controls → Menu music.</small>`,
 );
-$("#music-track").value = audio.music.track;
-$("#music-track").onchange = (e) => {
+// The home bar's Next Track button (wired in connectPauseActions below)
+// and the Settings select both pick from the playlist.
+function showTrack() {
+  $("#music-track").value = audio.music.track;
+}
+function pickTrack(track) {
   audio.unlock();
-  audio.music.setTrack(e.target.value);
-};
+  audio.music.setTrack(track);
+  // Picking a song means wanting to hear it.
+  if (audio.music.muted) setMusicMuted(false);
+  showTrack();
+}
+function nextTrack() {
+  const i = PICKABLE_TRACKS.indexOf(audio.music.track);
+  pickTrack(PICKABLE_TRACKS[(i + 1) % PICKABLE_TRACKS.length]);
+}
+$("#music-track").onchange = (e) => pickTrack(e.target.value);
+showTrack();
 const stance = new StanceControl();
 $("#movement-audio-controls").innerHTML +=
   ["crawl", "crouch", "walk", "sprint"]
@@ -1261,6 +1282,10 @@ let setGameView = () => {};
 function showScreen(name) {
   const home = $("#home");
   home.dataset.screen = name;
+  $("#home .home-bar .game-pause-name").textContent =
+    (name === "character" &&
+      $(`#home [data-game="${menuGame}"] strong`)?.textContent) ||
+    "";
   closeDropdowns();
   syncBackdrop();
   $("#screen-crumb").textContent = [
@@ -1328,6 +1353,7 @@ function goToGames() {
 }
 connectPauseActions({
   home: goToGames,
+  nextTrack,
   muted: () => audio.music.muted,
   setMuted: (muted) => {
     audio.music.setMuted(muted);

@@ -5226,3 +5226,17 @@ body.touch-input:is(.livewire, .sprinklers, .breakout, .boulders)
 body.playing.touch-input.boulders #touch-jump {
   display: grid;
 }
+/* The home screen uses the in-game pause bar (Play / Pause, Next Track,
+   logo) as its top bar, in place of the shared header. */
+body:has(#home:not([hidden])) #app > header {
+  display: none;
+}
+#home .home-bar {
+  position: fixed;
+  z-index: 15;
+}
+@media (max-height: 760px) {
+  #home .home-bar {
+    height: 72px;
+  }
+}
