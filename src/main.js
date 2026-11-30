@@ -240,7 +240,7 @@ function syncBackdrop() {
 $("#app").innerHTML = `
 <div id="viewport"></div><div class="vignette"></div>
 <header><a class="brand" href="${import.meta.env.BASE_URL}" aria-label="Mini Games home"><span class="brand-mark">M<span></span></span>MINI GAMES<span class="build-tag">PROTOTYPE / 0.1</span></a><nav><span class="status-dot"></span><span id="connection-status">BACKYARD HIDE &amp; SEEK</span><button class="text-button" id="music-mute" aria-pressed="false">MUSIC ON</button><button class="text-button" id="controls-button">CONTROLS</button><button class="text-button" id="help-button">FIELD MANUAL <span>↗</span></button></nav></header>
-<main id="home" data-screen="game">${pauseBar("", {
+<main id="home" data-screen="game">${pauseBar("Menu", {
   player: true,
   className: "home-bar",
   navRow: true,
@@ -1282,10 +1282,6 @@ let setGameView = () => {};
 function showScreen(name) {
   const home = $("#home");
   home.dataset.screen = name;
-  $("#home .home-bar .game-pause-name").textContent =
-    (name === "character" &&
-      $(`#home [data-game="${menuGame}"] strong`)?.textContent) ||
-    "";
   closeDropdowns();
   syncBackdrop();
   $("#screen-crumb").textContent = [
