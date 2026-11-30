@@ -1,8 +1,65 @@
+// Recorded songs that loop in the menus. loopStart / loopEnd (seconds) skip
+// each file's quiet lead-in and the near-silent fade after the music ends
+// (measured: the last 50 ms window above -36 dBFS), so the loop has no gap.
+// Each URL is written out in full so Vite can find the file.
+const recording = (name, url, loopStart, loopEnd) => ({
+  name,
+  url,
+  loopStart,
+  loopEnd,
+});
 export const MUSIC_TRACKS = {
-  confetti: {
-    name: "Confetti Level",
-    url: new URL("./assets/audio/confetti-level.mp3", import.meta.url).href,
-  },
+  pencil: recording(
+    "Pencil on Page",
+    new URL("./assets/audio/pencil-on-page.mp3", import.meta.url).href,
+    0.05,
+    58.7,
+  ),
+  rain: recording(
+    "Pages Turned by Rain",
+    new URL("./assets/audio/pages-turned-by-rain.mp3", import.meta.url).href,
+    0.05,
+    173.25,
+  ),
+  // The shuffleboard game's record player songs.
+  hearthside: recording(
+    "December Hearthside Glow",
+    new URL(
+      "./assets/audio/shuffleboard/December_Hearthside_Glow.mp3",
+      import.meta.url,
+    ).href,
+    0.05,
+    175,
+  ),
+  grace: recording(
+    "December’s Grace",
+    new URL("./assets/audio/shuffleboard/December’s_Grace.mp3", import.meta.url)
+      .href,
+    1.8,
+    172.25,
+  ),
+  embers: recording(
+    "Embers by the Hearth",
+    new URL(
+      "./assets/audio/shuffleboard/Embers_by_the_Hearth.mp3",
+      import.meta.url,
+    ).href,
+    1.1,
+    171.95,
+  ),
+  fire: recording(
+    "Open Fire",
+    new URL("./assets/audio/shuffleboard/Open_Fire.mp3", import.meta.url).href,
+    1.5,
+    173.6,
+  ),
+  // Not in the playlist for now (the former main menu music).
+  confetti: recording(
+    "Confetti Level",
+    new URL("./assets/audio/confetti-level.mp3", import.meta.url).href,
+    0,
+    0,
+  ),
   backyard: { name: "Backyard Sunshine", bpm: 112 },
   silent: {
     name: "Silent Perimeter",
@@ -11,6 +68,15 @@ export const MUSIC_TRACKS = {
   espionage: { name: "Cold Espionage", bpm: 72 },
   covert: { name: "Covert Technology", bpm: 88 },
 };
+// The songs Play / Next Track step through, in order.
+export const PICKABLE_TRACKS = [
+  "pencil",
+  "rain",
+  "hearthside",
+  "grace",
+  "embers",
+  "fire",
+];
 // Recorded menu soundtrack plus the original procedural scores.
 // Uses the game's gesture-unlocked AudioContext.
 export class MenuMusic {
@@ -18,16 +84,16 @@ export class MenuMusic {
     this.volume = 0.35;
     // The top bar's mute button silences music without losing the volume.
     this.muted = false;
-    this.track = "confetti";
+    this.track = "pencil";
     this.retired = [];
     try {
       const track = localStorage.getItem("minigames-music-track");
       // Switch everyone to the supplied soundtrack once, then keep honoring later
       // selections.
-      if (localStorage.getItem("minigames-music-edition") !== "confetti-1") {
-        localStorage.setItem("minigames-music-track", "confetti");
-        localStorage.setItem("minigames-music-edition", "confetti-1");
-      } else if (MUSIC_TRACKS[track]) this.track = track;
+      if (localStorage.getItem("minigames-music-edition") !== "pencil-1") {
+        localStorage.setItem("minigames-music-track", "pencil");
+        localStorage.setItem("minigames-music-edition", "pencil-1");
+      } else if (PICKABLE_TRACKS.includes(track)) this.track = track;
       const saved = Number(localStorage.getItem("minigames-music-volume"));
       if (
         localStorage.getItem("minigames-music-volume") !== null &&
@@ -56,6 +122,9 @@ export class MenuMusic {
       });
       this.bus = null;
     }
+    // A new song starts from its beginning.
+    this.buffer = null;
+    this.resumeAt = undefined;
     this.target = undefined;
     this.next = null;
     this.nextStatic = null;
@@ -66,11 +135,43 @@ export class MenuMusic {
       localStorage.setItem("minigames-music-volume", String(this.volume));
     } catch {}
   }
+  // Muting a recorded song pauses it: it stops (after a short fade) and
+  // picks up from the same spot when unmuted.
   setMuted(muted) {
     this.muted = !!muted;
     try {
       localStorage.setItem("minigames-music-muted", this.muted ? "1" : "0");
     } catch {}
+    if (!this.buffer || !this.bus) return;
+    const now = this.ctx.currentTime;
+    if (this.muted && this.noise) {
+      this.resumeAt = this.position();
+      this.bus.gain.cancelScheduledValues(now);
+      this.bus.gain.setTargetAtTime(0, now, 0.08);
+      this.target = 0;
+      this.noise.stop(now + 0.4);
+      this.noise = null;
+    } else if (!this.muted && !this.noise) this.playFrom(this.resumeAt);
+  }
+  // Where the playing song is, in seconds into its file.
+  position() {
+    const { loopStart = 0, loopEnd = 0 } = MUSIC_TRACKS[this.track],
+      end = loopEnd || this.buffer.duration,
+      at = this.startOffset + (this.ctx.currentTime - this.startedAt);
+    return at < end ? at : loopStart + ((at - loopStart) % (end - loopStart));
+  }
+  playFrom(offset) {
+    const { loopStart = 0, loopEnd = 0 } = MUSIC_TRACKS[this.track],
+      source = this.ctx.createBufferSource();
+    source.buffer = this.buffer;
+    source.loop = true;
+    source.loopStart = loopStart;
+    source.loopEnd = loopEnd;
+    source.connect(this.bus);
+    this.startOffset = offset ?? loopStart;
+    this.startedAt = this.ctx.currentTime;
+    source.start(0, this.startOffset);
+    this.noise = source;
   }
   init(ctx) {
     this.ctx = ctx;
@@ -103,12 +204,8 @@ export class MenuMusic {
         );
       this.recordingBuffers.get(recording).then((buffer) => {
         if (!buffer || this.bus !== bus) return;
-        const source = ctx.createBufferSource();
-        source.buffer = buffer;
-        source.loop = true;
-        source.connect(bus);
-        source.start();
-        this.noise = source;
+        this.buffer = buffer;
+        if (!this.muted) this.playFrom(this.resumeAt);
       });
       return;
     }

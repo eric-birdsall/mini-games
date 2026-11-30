@@ -5143,7 +5143,7 @@ nav .text-button,
 /* Touch play for the overhead games (Beach Ball Dodge, Sprinkler Dodge):
    a floating stick wherever a finger presses, and a pause button, since a
    phone has no Escape key. */
-body:is(.livewire, .sprinklers) #viewport canvas {
+body:is(.livewire, .sprinklers, .breakout, .boulders) #viewport canvas {
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
@@ -5192,9 +5192,51 @@ body:is(.livewire, .sprinklers) #viewport canvas {
   color: #faf8fb;
   pointer-events: auto;
 }
-body.playing.touch-input:is(.livewire, .sprinklers) #touch-pause {
+body.playing.touch-input:is(.livewire, .sprinklers, .breakout, .boulders)
+  #touch-pause {
   display: grid;
 }
-body.touch-input:is(.livewire, .sprinklers) .hud-bottom > span:first-child {
+body.touch-input:is(.livewire, .sprinklers, .breakout, .boulders)
+  .hud-bottom
+  > span:first-child {
   display: inline;
+}
+#touch-jump {
+  display: none;
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: 64px;
+  z-index: 4;
+  width: 96px;
+  height: 96px;
+  place-items: center;
+  padding: 0;
+  border: 3px solid #baf3df;
+  border-radius: 50%;
+  background: #174e57e8;
+  color: #faf8fb;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+body.playing.touch-input.boulders #touch-jump {
+  display: grid;
+}
+/* The home screen uses the in-game pause bar (Play / Pause, Next Track,
+   logo) as its top bar, in place of the shared header. */
+body:has(#home:not([hidden])) #app > header {
+  display: none;
+}
+#home .home-bar {
+  position: fixed;
+  z-index: 15;
+}
+@media (max-height: 760px) {
+  #home .home-bar {
+    height: 72px;
+  }
 }
