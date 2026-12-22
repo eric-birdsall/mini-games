@@ -316,7 +316,7 @@ Input handling was checked with synthetic standard Xbox button/axis samples and 
 
 ### Controller in the standalone games
 
-Slipstream, Firefly Recall, Roof Catch, Loop & Glide, Pond Fishing, Target Blaster, River Crossing, Racetrack Builder, Backyard Apple Catch, Pool Noodle Chop, Backyard Flier, Pipe Crane, Perch Hop, Acorn Drop, Backyard Fling, Perfect Pizza, Leaf Piles, Paper Plane Pitch, Big Bad Burger, Shoo Away, Animal Patrol, Comet Dash, Pop Patrol, Kickabout, Skee Ball, Bocce Ball, Kubb, Lantern Trail, Puck Clash, Sink or Float, Look & Find, Fire & Ice, Sea Sweeper and Kite Day run in their own overlays. While one is open, `src/padBridge.js` owns the controller (the menus behind it don't move) and turns it into the keys the game already uses:
+Slipstream, Firefly Recall, Roof Catch, Loop & Glide, Pond Fishing, Target Blaster, River Crossing, Racetrack Builder, Backyard Apple Catch, Pool Noodle Chop, Backyard Flier, Pipe Crane, Perch Hop, Acorn Drop, Backyard Fling, Perfect Pizza, Leaf Piles, Paper Plane Pitch, Big Bad Burger, Shoo Away, Animal Patrol, Comet Dash, Pop Patrol, Kickabout, Skee Ball, Bocce Ball, Kubb, Lantern Trail, Puck Clash, Sink or Float, Look & Find, Fire & Ice, Sea Sweeper, Kite Day and Tumble Town run in their own overlays. While one is open, `src/padBridge.js` owns the controller (the menus behind it don't move) and turns it into the keys the game already uses:
 
 | Xbox               | During play                                                                                                                                                                                                                                                                      | On a start, pause or results screen               |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -330,6 +330,8 @@ Slipstream, Firefly Recall, Roof Catch, Loop & Glide, Pond Fishing, Target Blast
 A game opens with its main button highlighted, not "Back to games". In Firefly Recall, Y X B A (or the D-pad) pick the firefly of the same colour in that spot of the diamond, and Menu pauses (B is the red firefly there, not pause). A game marks its root with `padPlaying()` (true while the controller should steer), optionally `padFaces()` (Y X B A press ↑ ← → ↓ instead of their usual keys) and optionally `padTargets()` (limit navigation to certain buttons). These games use fixed controller buttons; the Controls remapping applies to the arena games. Slipstream's local 2-player mode still needs the keyboard for player two. Leaf Piles' 4-player mode is the exception to one-controller-for-everything: it marks its dialog with `padSeats()` and reads every controller itself, one per corner.
 
 **Apple Catch and Pool Noodle Chop:** choose **2 players** to use two controllers, one per player (leftmost and rightmost stations). Apple Catch uses each stick / D-pad; Pool Noodle uses A / RT. Either controller can pause with B / Menu. Keyboard and split-screen touch remain available. A disconnected controller keeps its seat when it reconnects.
+
+**Tumble Town:** the left stick / D-pad moves a pink aiming ring, A / RT uses the tool there and X / LT switches tools. The pause screen (B / Menu) picks a place and Restart builds it again.
 
 **Kite Day:** choose **2 players** and each controller flies its own kite (stick steers, hold A / RT to reel, X / LT tugs; B / Menu pauses). On the keyboard player one uses A / D and Space, player two ← / → and ↑.
 
@@ -993,6 +995,16 @@ Open **Game → Kite Day** to fly a kite from the back porch on a windy afternoo
 - **2 players:** two kites from either end of the porch, five ribbons at a time, no hearts. If the strings cross they **tangle**: both kites wobble and steer slowly until someone reels in. Most points when the clock runs out wins.
 
 The kite, wind, ribbons, hazards and tangles are in `shared/kiteDay.js` (tested in `tests/kiteDay.test.js`, including a ribbon-chasing player scoring on every difficulty and every ribbon being reachable and clear of hazards), the game in `src/kiteDay.js`, and the 3D yard in `src/kiteDayScene.js`.
+
+### Tumble Town
+
+Open **Game → Tumble Town** to knock down toy-block buildings. It's a sandbox for small kids with no score, no timer and no words to read: everything is a big picture button.
+
+- **Places** (top): an ice kingdom (a walled courtyard, six towers, a two-tier keep and two ice houses), a candy village (three gingerbread houses, a striped candy tower, lollipop trees and a candy-cane fence) and a space port (a big rocket and two small ones on a launch pad, gantries, fuel tanks, a control room and crates). Each is 600–800 blocks.
+- **Tools** (bottom): the **bouncy ball** flies in from the camera and bursts the blocks around where it lands, the **squeaky hammer** swings down and scatters the blocks under it, and the **mini tornado** spins and lifts the blocks around it for three seconds. Tap or click a building to use the tool there. The green button builds the place again.
+- **Keyboard:** arrows or WASD move the aiming ring, Space uses the tool, R or 1–3 switch tools.
+
+The blocks and tools are in `src/tumbleTownScene.js` (three.js and cannon-es; every block sleeps until something touches it) and the screen in `src/tumbleTown.js`. It came from Wreck and Relax's Kids Mode.
 
 ### Kubb · Viking Chess
 
