@@ -553,7 +553,6 @@ export function createTumbleTownScene(canvas) {
   const mallet = new T.Group(),
     wind = new T.Group();
   S.add(mallet, wind);
-  mallet.rotation.order = "YXZ";
   toy(mallet, rounded, 0x8548cf, 0, 1.2, 0, 0.52, 3, 0.52);
   toy(mallet, rounded, 0xffb622, 0, 0, 0, 3, 1.45, 1.55);
   for (let x of [-1.3, 1.3])
@@ -571,11 +570,42 @@ export function createTumbleTownScene(canvas) {
     o.rotation.set(1.42, 0, i * 2.3);
     o.castShadow = false;
   }
+  // The hammer sweeps level with the ground, from the right to the left like a
+  // bat, held on the player's side. It reaches the target at HAMMER_HIT.
+  const HAMMER_HIT = 0.28,
+    HAMMER_END = 0.6,
+    arm = new V(),
+    sweep = new V(),
+    grip = new T.Matrix4();
+  function swingMallet() {
+    const { p, t, forward, right } = hammer,
+      size = mallet.scale.x,
+      reach = 3.4 * size,
+      after = Math.min(1, (t - HAMMER_HIT) / (HAMMER_END - HAMMER_HIT)),
+      angle =
+        t < HAMMER_HIT
+          ? 1.9 * (1 - (t / HAMMER_HIT) ** 2)
+          : -1.5 * (1 - (1 - after) ** 2);
+    arm
+      .copy(forward)
+      .multiplyScalar(Math.cos(angle))
+      .addScaledVector(right, Math.sin(angle));
+    // Stop just short of the wall, and never dig into the ground.
+    mallet.position.copy(p).addScaledVector(forward, -reach - 0.5 * size);
+    mallet.position.addScaledVector(arm, reach);
+    mallet.position.y = Math.max(p.y, 0.95 * size);
+    // The handle points back to the hands and a striking face leads the way.
+    arm.negate();
+    sweep.set(-arm.z, 0, arm.x);
+    mallet.quaternion.setFromRotationMatrix(
+      grip.makeBasis(sweep, arm, new V().crossVectors(sweep, arm)),
+    );
+  }
   function use(p, dir) {
     if (tool === 0) {
       // On the ride the ball is thrown from the rider's lap, with enough arc to
       // land where they tapped.
-      const size = riding ? 0.7 : 1.15;
+      const size = riding ? 0.35 : 0.58;
       let start = riding
         ? cam.position.clone().addScaledVector(dir, 1.6)
         : p.clone().addScaledVector(dir, -8);
@@ -631,39 +661,33 @@ export function createTumbleTownScene(canvas) {
       }
       tone(320, 760, 0.15);
     } else if (tool === 1) {
-      hammer = { p, t: 0, dir };
-      if (riding) {
-        mallet.rotation.y = rideYaw();
-        mallet.scale.setScalar(
-          Math.min(1.3, p.distanceTo(cam.position) * 0.13),
-        );
-      } else {
-        mallet.rotation.y = 0;
-        mallet.scale.setScalar(1.3);
-      }
+      const forward = new V(dir.x, 0, dir.z).normalize();
+      hammer = { p, t: 0, forward, right: new V(-forward.z, 0, forward.x) };
+      mallet.scale.setScalar(
+        riding ? Math.min(1.3, p.distanceTo(cam.position) * 0.13) : 1.3,
+      );
+      swingMallet();
       mallet.visible = true;
     } else {
       if (riding) {
         // Keep the tornado in front of the rider, not around them.
         const flat = new V(dir.x, 0, dir.z).normalize(),
           gap = Math.hypot(p.x - cam.position.x, p.z - cam.position.z);
-        if (gap < 9) p = p.clone().addScaledVector(flat, 9 - gap);
+        if (gap < 6) p = p.clone().addScaledVector(flat, 6 - gap);
       }
       storm = { p, t: 0 };
       wind.visible = true;
       wind.position.copy(p);
-      wind.position.y = Math.max(0, p.y - 1.7);
+      wind.position.y = Math.max(0, p.y - 0.85);
       tone(210, 660, 0.65);
     }
   }
   function tick(dt) {
     if (hammer) {
-      let { p } = hammer,
+      let { p, forward, right } = hammer,
         t = (hammer.t += dt);
-      mallet.position.copy(p);
-      mallet.position.y += 0.8 + Math.pow((t - 0.24) * 8, 2);
-      mallet.rotation.z = (t - 0.24) * 1.4;
-      if (t >= 0.24 && !hammer.hit) {
+      swingMallet();
+      if (t >= HAMMER_HIT && !hammer.hit) {
         hammer.hit = true;
         wake(p, 4.3);
         tone(950, 340, 0.21);
@@ -672,15 +696,16 @@ export function createTumbleTownScene(canvas) {
           if (v.length() < 3.2) {
             rouse(b);
             b.velocity.set(
-              v.x * 5 + Math.random() - 0.5 + (riding ? hammer.dir.x * 5 : 0),
-              v.y < -0.55 ? -5 : 5,
-              v.z * 5 + (riding ? hammer.dir.z * 5 : -5),
+              // Knocked sideways the way the hammer is going, and away.
+              v.x * 3 - right.x * 9 + forward.x * 4 + Math.random() - 0.5,
+              3,
+              v.z * 3 - right.z * 9 + forward.z * 4,
             );
             b.angularVelocity.set(2, 3, 4);
           }
         }
       }
-      if (t > 0.57) {
+      if (t > HAMMER_END) {
         hammer = null;
         mallet.visible = false;
       }
@@ -689,15 +714,15 @@ export function createTumbleTownScene(canvas) {
       let { p } = storm,
         t = (storm.t += dt);
       wind.rotation.y += dt * 8;
-      wind.scale.setScalar(1.3 * Math.min(1, t * 6, (3 - t) * 6));
+      wind.scale.setScalar(0.65 * Math.min(1, t * 6, (3 - t) * 6));
       for (let b of blocks) {
         let x = b.position.x - p.x,
           z = b.position.z - p.z,
           r = Math.hypot(x, z);
         if (
-          r < 4.8 &&
-          b.position.y < wind.position.y + 8 &&
-          b.position.y > wind.position.y - 2
+          r < 2.4 &&
+          b.position.y < wind.position.y + 4 &&
+          b.position.y > wind.position.y - 1
         ) {
           rouse(b);
           let a = Math.min(1, dt * 5);
@@ -730,10 +755,11 @@ export function createTumbleTownScene(canvas) {
     UP = new V(0, 1, 0);
   let along = RIDE_START,
     speed = RIDE_SPEED,
-    bank = 0;
+    bank = 0,
+    // Where the player has turned to look, on top of the ride's own view.
+    turned = 0,
+    tilted = 0;
   const wrap = (u) => ((u % 1) + 1) % 1;
-  const rideYaw = () =>
-    Math.atan2(cam.position.x - look.x, cam.position.z - look.z);
   // 1 on the stretch of track outside the walls, 0 inside.
   const outside = () =>
     T.MathUtils.smoothstep(along, 0.68, 0.74) *
@@ -767,7 +793,12 @@ export function createTumbleTownScene(canvas) {
     rideCam.position.copy(eye);
     level.lookAt(eye, look, UP);
     rideCam.quaternion.setFromRotationMatrix(level);
-    rideCam.rotateZ(bank);
+    // Free look: all the way round, and up and down short of straight.
+    const slope = Math.asin(T.MathUtils.clamp(look.y - eye.y, -1, 1));
+    tilted = T.MathUtils.clamp(tilted, -1.2 - slope, 1.3 - slope);
+    rideCam.rotateOnWorldAxis(UP, turned);
+    rideCam.rotateX(tilted);
+    rideCam.rotateZ(bank * Math.cos(turned));
     rideCam.updateMatrixWorld();
   }
   function ride(dt) {
@@ -1078,7 +1109,7 @@ export function createTumbleTownScene(canvas) {
     if (riding) {
       along = RIDE_START;
       speed = RIDE_SPEED;
-      bank = 0;
+      bank = turned = tilted = 0;
       placeRider(0);
     }
   }
@@ -1127,6 +1158,12 @@ export function createTumbleTownScene(canvas) {
     set ride(u) {
       along = wrap(u);
       placeRider(1);
+    },
+    // Look around from the ride: radians to the right and down.
+    lookAround(right, down) {
+      if (!riding) return;
+      turned = (turned - right) % (Math.PI * 2);
+      tilted -= down;
     },
     get place() {
       return sceneId;

@@ -9,7 +9,7 @@ import "./tumbleTown.css";
 
 const TITLE = "Tumble Town";
 const HOW_TO =
-  "Knock down the toy-block buildings! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. Then tap or click a building to use it. Pick a place at the top: the ice kingdom, where you ride a slow roller coaster through the castle, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD move the aim, Space uses the tool, R switches tools. On Xbox, the left stick aims, A uses the tool, X switches tools, and the pause menu picks a place.";
+  "Knock down the toy-block buildings! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. Then tap or click a building to use it. Pick a place at the top: the ice kingdom, where you ride a slow roller coaster through the castle and move the mouse to look around, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD move the aim, Space uses the tool, R switches tools, I J K L look around on the ride. On Xbox, the left stick aims, the right stick looks around on the ride, A uses the tool, X switches tools, and the pause menu picks a place.";
 const ICONS = {
   "Ice kingdom":
     '<svg viewBox="0 0 64 64"><path fill="#4687db" d="M6 23H21V35H43V23H58V58H6Z"/><path fill="#77dafa" d="M22 17H42V55H22Z"/><path fill="#906def" d="M2 24L13 6 25 24M19 18L32 0 45 18M39 24L51 6 62 24"/><path fill="white" d="M26 58V47Q32 36 38 47V58M32 21L38 29 32 37 26 29"/></svg>',
@@ -38,6 +38,16 @@ const AIM_KEYS = {
   KeyD: [1, 0],
   ArrowRight: [1, 0],
 };
+// Looking around on the ice kingdom's ride: I J K L, or the right stick.
+const LOOK_KEYS = {
+  KeyI: [0, -1],
+  KeyK: [0, 1],
+  KeyJ: [-1, 0],
+  KeyL: [1, 0],
+};
+const LOOK_SPEED = 1.6; // radians per second (keys, stick, screen edges)
+const MOUSE_LOOK = 2.2; // radians for a mouse move the width of the screen
+const EDGE = 0.03; // resting the mouse this close to an edge keeps turning
 
 export function installTumbleTown() {
   const games = document.querySelector('.choice-row[aria-label="Game"]');
@@ -91,6 +101,8 @@ function open() {
   let frame;
   let previous = performance.now();
   const held = new Set();
+  const looking = new Set();
+  let mouse = null; // where the mouse last was, while it's over the game
   const aim = { x: 0.5, y: 0.45, shown: false };
 
   function showPicks() {
@@ -145,6 +157,21 @@ function open() {
         aim.shown = true;
         placeAim();
       }
+      let lx = 0;
+      let ly = 0;
+      for (const code of looking) {
+        lx += LOOK_KEYS[code][0];
+        ly += LOOK_KEYS[code][1];
+      }
+      if (mouse && !mouse.onButton) {
+        const box = canvas.getBoundingClientRect();
+        const mx = (mouse.x - box.left) / box.width;
+        const my = (mouse.y - box.top) / box.height;
+        lx += +(mx > 1 - EDGE) - +(mx < EDGE);
+        ly += +(my > 1 - EDGE) - +(my < EDGE);
+      }
+      if (lx || ly)
+        scene.lookAround(lx * LOOK_SPEED * dt, ly * LOOK_SPEED * 0.7 * dt);
       scene.step(dt);
     }
     scene.render();
@@ -161,6 +188,8 @@ function open() {
     if (state !== "playing") return;
     state = "paused";
     held.clear();
+    looking.clear();
+    mouse = null;
     placeAim();
     setPauseScreen(dialog, true);
   }
@@ -192,6 +221,10 @@ function open() {
       event.preventDefault();
       event.stopPropagation();
       held.add(event.code);
+    } else if (LOOK_KEYS[event.code]) {
+      event.preventDefault();
+      event.stopPropagation();
+      looking.add(event.code);
     } else if (event.code === "Space" || event.code === "Enter") {
       if (event.target.closest?.("button")) return;
       event.preventDefault();
@@ -205,7 +238,29 @@ function open() {
       setTool(+event.code.slice(5) - 1);
     }
   });
-  dialog.addEventListener("keyup", (event) => held.delete(event.code));
+  dialog.addEventListener("keyup", (event) => {
+    held.delete(event.code);
+    looking.delete(event.code);
+  });
+
+  // Moving the mouse looks around. The cursor stays free, so it still points
+  // at blocks and buttons.
+  dialog.addEventListener("pointermove", (event) => {
+    if (state !== "playing" || event.pointerType !== "mouse") return;
+    if (mouse) {
+      const scale = MOUSE_LOOK / canvas.clientWidth;
+      scene.lookAround(
+        (event.clientX - mouse.x) * scale,
+        (event.clientY - mouse.y) * scale,
+      );
+    }
+    mouse = {
+      x: event.clientX,
+      y: event.clientY,
+      onButton: !!event.target.closest?.("button"),
+    };
+  });
+  dialog.addEventListener("pointerleave", () => (mouse = null));
 
   canvas.addEventListener("pointerdown", (event) => {
     if (state !== "playing" || event.button !== 0 || !event.isPrimary) return;
