@@ -9,7 +9,7 @@ import "./tumbleTown.css";
 
 const TITLE = "Tumble Town";
 const HOW_TO =
-  "Ride a slow roller coaster through a toy-block world and knock it down! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. It hits whatever is under the circle in the middle of the screen. Drag a finger or move the mouse to look around, and tap or click to use the tool. Pick a place at the top: the ice kingdom, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD look around, Space uses the tool, and 1, 2 and 3 pick a tool. On Xbox, either stick looks around, A uses the tool, X switches tools, and the pause menu picks a place.";
+  "Ride a slow roller coaster through a toy-block world and knock it down! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. It hits whatever is under the circle in the middle of the screen. Drag a finger or move the mouse to look around, and tap or click to use the tool. Pick a place at the top: the ice kingdom, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD look around, Space uses the tool, 1, 2 and 3 pick a tool, 4, 5 and 6 pick a place, B builds it again, and Esc pauses and frees the mouse. On Xbox, either stick looks around, A uses the tool, X switches tools, and the pause menu picks a place.";
 const ICONS = {
   "Ice kingdom":
     '<svg viewBox="0 0 64 64"><path fill="#4687db" d="M6 23H21V35H43V23H58V58H6Z"/><path fill="#77dafa" d="M22 17H42V55H22Z"/><path fill="#906def" d="M2 24L13 6 25 24M19 18L32 0 45 18M39 24L51 6 62 24"/><path fill="white" d="M26 58V47Q32 36 38 47V58M32 21L38 29 32 37 26 29"/></svg>',
@@ -70,13 +70,13 @@ function open() {
   dialog.innerHTML = `
     <canvas tabindex="-1" aria-label="Drag to look around, tap to play"></canvas>
     <div class="tt-aim" data-aim hidden aria-hidden="true"></div>
-    <button type="button" class="tt-pause" data-pause aria-label="Pause" title="Pause">Ⅱ</button>
+    <button type="button" class="tt-pause" data-pause aria-label="Pause" title="Pause">Ⅱ<kbd aria-hidden="true">Esc</kbd></button>
     <section class="tt-places" aria-label="Choose a place">
-      ${PLACES.map((p, i) => iconButton(p, "data-place", i, i === 0)).join("")}
+      ${PLACES.map((p, i) => iconButton(p, "data-place", i, i === 0, i + 4)).join("")}
     </section>
     <nav class="tt-tools" aria-label="Choose a tool">
       ${TOOLS.map((t, i) => iconButton(t, "data-tool", i, i === 0, i + 1)).join("")}
-      <button type="button" class="tt-again" data-again aria-label="Build it again" title="Build it again">${ICONS["Build it again"]}</button>
+      <button type="button" class="tt-again" data-again aria-label="Build it again" title="Build it again">${ICONS["Build it again"]}<kbd aria-hidden="true">B</kbd></button>
     </nav>
     ${pauseScreen(TITLE, HOW_TO)}`;
   document.body.append(dialog);
@@ -100,7 +100,8 @@ function open() {
   let previous = performance.now();
   const looking = new Set();
   const fingers = new Map(); // fingers down, and if they've dragged
-  let mouse = null; // where the mouse last was, while it's over the game
+  let mouse = null; // where a free mouse last was, while it's over the game
+  let lockLost = 0; // when Escape last let go of the mouse
 
   function showPicks() {
     for (const b of all("place"))
@@ -127,6 +128,33 @@ function open() {
   function useAtAim() {
     const box = canvas.getBoundingClientRect();
     scene.tap(box.left + box.width / 2, box.top + box.height / 2);
+  }
+
+  // With a mouse, the cursor is locked to the crosshair while playing, so the
+  // two can't drift apart. The browser refuses for a second or so after Escape,
+  // hence the one retry; until it works the hidden cursor still looks around.
+  const locked = () => document.pointerLockElement === canvas;
+  function lockMouse(retry = true) {
+    if (state !== "playing" || locked() || !dialog.open) return;
+    if (!matchMedia("(any-hover: hover) and (any-pointer: fine)").matches)
+      return;
+    const again = () => retry && setTimeout(() => lockMouse(false), 1400);
+    try {
+      canvas.requestPointerLock?.()?.catch?.(again);
+    } catch {}
+  }
+  // Caught at the window, so the arena's own mouse-lock code (src/main.js)
+  // doesn't take these for its own.
+  const onLockError = (event) => event.stopPropagation();
+  function onLockChange(event) {
+    event.stopPropagation();
+    mouse = null;
+    if (locked()) {
+      if (state !== "playing") document.exitPointerLock();
+    } else if (state === "playing") {
+      lockLost = performance.now();
+      pause();
+    }
   }
 
   function tick(now) {
@@ -162,6 +190,7 @@ function open() {
     previous = performance.now();
     setPauseScreen(dialog, false, canvas);
     showAim();
+    lockMouse();
   }
   function pause() {
     if (state !== "playing") return;
@@ -170,6 +199,7 @@ function open() {
     fingers.clear();
     mouse = null;
     showAim();
+    if (locked()) document.exitPointerLock();
     setPauseScreen(dialog, true);
   }
 
@@ -191,7 +221,8 @@ function open() {
   };
   bindDialogEscape(dialog, () => {
     if (state === "playing") pause();
-    else resume();
+    // The Escape that let go of the mouse has already paused.
+    else if (performance.now() - lockLost > 300) resume();
   });
 
   // After a click on a button, hand the keyboard back to the game, so Space
@@ -219,18 +250,25 @@ function open() {
       if (!event.repeat) setTool((scene.tool + 1) % TOOLS.length);
     } else if (/^(Digit|Numpad)[1-3]$/.test(event.code)) {
       setTool(+event.code.slice(-1) - 1);
+    } else if (/^(Digit|Numpad)[4-6]$/.test(event.code)) {
+      if (!event.repeat) setPlace(+event.code.slice(-1) - 4);
+    } else if (event.code === "KeyB") {
+      if (!event.repeat) scene.rebuild();
     }
   });
   dialog.addEventListener("keyup", (event) => {
     looking.delete(event.code);
   });
 
-  // Moving the mouse looks around. The cursor stays free, so it can still
-  // reach the buttons.
+  // Moving the mouse looks around.
   dialog.addEventListener("pointermove", (event) => {
     if (state !== "playing" || event.pointerType !== "mouse") return;
+    const scale = MOUSE_LOOK / canvas.clientWidth;
+    if (locked()) {
+      scene.lookAround(event.movementX * scale, event.movementY * scale);
+      return;
+    }
     if (mouse) {
-      const scale = MOUSE_LOOK / canvas.clientWidth;
       scene.lookAround(
         (event.clientX - mouse.x) * scale,
         (event.clientY - mouse.y) * scale,
@@ -247,6 +285,7 @@ function open() {
   canvas.addEventListener("pointerdown", (event) => {
     if (state !== "playing" || event.button !== 0) return;
     if (event.pointerType === "mouse") {
+      lockMouse();
       useAtAim();
       return;
     }
@@ -288,12 +327,17 @@ function open() {
   const onResize = () => scene.resize();
   window.addEventListener("resize", onResize);
   window.addEventListener("blur", pause);
+  window.addEventListener("pointerlockchange", onLockChange, true);
+  window.addEventListener("pointerlockerror", onLockError, true);
   dialog.addEventListener(
     "close",
     () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("blur", pause);
+      window.removeEventListener("pointerlockchange", onLockChange, true);
+      window.removeEventListener("pointerlockerror", onLockError, true);
+      if (locked()) document.exitPointerLock();
       scene.dispose();
       dialog.remove();
       document.querySelector("#deploy")?.focus();
@@ -305,5 +349,6 @@ function open() {
   showAim();
   scene.resize();
   canvas.focus({ preventScroll: true });
+  lockMouse();
   frame = requestAnimationFrame(tick);
 }

@@ -172,12 +172,13 @@
   height: auto;
 }
 
-/* Keycaps on the tools: press this number to pick it. */
-.tt-tools button[data-tool] {
+/* Keycaps: press this key instead of the button. */
+.tt-tools button,
+.tt-places button {
   position: relative;
 }
 
-.tt-tools kbd {
+.tumble-town button > kbd {
   position: absolute;
   top: -28px;
   left: 50%;
@@ -198,13 +199,22 @@
   pointer-events: none;
 }
 
-.tt-tools button[aria-pressed="true"] kbd {
+.tumble-town .tt-places button > kbd,
+.tumble-town .tt-pause > kbd {
+  top: auto;
+  bottom: -26px;
+  min-width: 30px;
+  height: 30px;
+  font-size: 17px;
+}
+
+.tumble-town button[aria-pressed="true"] > kbd {
   background: #ffcb21;
 }
 
 /* No keyboard to press on a phone or tablet. */
 @media (hover: none) and (pointer: coarse) {
-  .tt-tools kbd {
+  .tumble-town button > kbd {
     display: none;
   }
 }
@@ -213,4 +223,9 @@
   .tt-tools {
     bottom: max(6%, env(safe-area-inset-bottom));
   }
+}
+
+/* The crosshair is the cursor; the pointer only shows over buttons. */
+.tumble-town > canvas {
+  cursor: none;
 }
