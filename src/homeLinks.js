@@ -131,7 +131,7 @@ export const HOME_LINKS = [
     image: mode("sprinkler-dodge.jpg"),
   },
   { id: "sumo", name: "Sumo Wrestling", image: mode("sumo.jpg") },
-  { id: "tumbletown", name: "Tumble Town", image: mode("tumble-town.svg") },
+  { id: "tumbletown", name: "Tumble Town", image: mode("tumble-town.jpg") },
   {
     id: "targetblaster",
     name: "Target Blaster",
