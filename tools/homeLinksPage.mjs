@@ -102,10 +102,23 @@ body.grown .kid { display: none; }
 #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #faf8fc; color: #2a1641; padding: 10px 18px; border-radius: 999px; font-weight: 600; font-size: 15px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
 #toast.show { opacity: 1; }
 /* The grown-ups' keypad. */
-#keypad { position: fixed; inset: 0; background: #150a22e6; display: grid; place-items: center; z-index: 10; }
+#keypad { position: fixed; inset: 0; background: #150a22e6; display: grid; z-index: 10; overflow: auto; padding: 12px; }
 #keypad[hidden] { display: none; }
-#keypad .box { background: #2a1641; border: 1px solid #c4b4d755; border-radius: 24px; padding: 24px; width: min(340px, 92vw); text-align: center; }
+#keypad .box { margin: auto; background: #2a1641; border: 1px solid #c4b4d755; border-radius: 24px; padding: 24px; width: min(340px, 92vw); text-align: center; }
 #keypad h3 { margin: 0 0 14px; font-size: 18px; }
+/* Refresh asks for the code again, under a warning (as on the main menu:
+   src/refreshGuard.js). */
+#keypad .warn { background: #ffd84a; color: #2a1641; border-radius: 20px; padding: 14px 16px; margin-bottom: 16px; }
+#keypad .warn h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.15; color: inherit; letter-spacing: normal; text-transform: none; }
+#keypad .warn p { margin: 0; }
+#keypad:not(.refreshing) .warn { display: none; }
+#keypad.refreshing { background: #150a22; }
+#keypad.refreshing .box { width: min(400px, 100%); }
+@media (max-height: 640px) and (min-width: 600px) {
+  #keypad.refreshing .box { width: min(760px, 100%); padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center; }
+  #keypad.refreshing .warn { margin: 0; }
+  #keypad.refreshing .digits button { min-height: 48px; }
+}
 .dots { display: flex; justify-content: center; gap: 14px; margin-bottom: 18px; height: 18px; }
 .dots span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #c4b4d7; }
 .dots span.on { background: #e8b5ff; border-color: #e8b5ff; }
@@ -126,13 +139,13 @@ body.grown .kid { display: none; }
 </div>
 ${section("Games", "", finished)}
 ${section("Work in progress", "Still being built: these may change or break.", wip)}
-<div id="keypad" hidden role="dialog" aria-modal="true" aria-label="Grown-ups code"><div class="box"><h3>Grown-ups code</h3><div class="dots"><span></span><span></span><span></span><span></span></div><div class="digits">${[
+<div id="keypad" hidden role="dialog" aria-modal="true" aria-label="Grown-ups code"><div class="box"><div class="warn"><h2>Stop! Are you on a plane?</h2><p>Do <b>NOT</b> refresh on a plane or without internet. It deletes the downloaded games, and they <b>won't work</b> until you're back online.</p></div><div><h3>Grown-ups code</h3><div class="dots"><span></span><span></span><span></span><span></span></div><div class="digits">${[
     1, 2, 3, 4, 5, 6, 7, 8, 9,
   ]
     .map((n) => `<button data-digit="${n}">${n}</button>`)
     .join(
       "",
-    )}<button class="small" data-cancel>Cancel</button><button data-digit="0">0</button><button class="small" data-erase aria-label="Delete">⌫</button></div></div></div>
+    )}<button class="small" data-cancel>Cancel</button><button data-digit="0">0</button><button class="small" data-erase aria-label="Delete">⌫</button></div></div></div></div>
 <div id="toast" role="status"></div>
 <script>
 (() => {
@@ -149,13 +162,14 @@ ${section("Work in progress", "Still being built: these may change or break.", w
   for (const a of document.querySelectorAll("li a")) a.addEventListener("click", () => fromList(true));
   $("#back").addEventListener("click", () => fromList(false));
   // Refresh (grown-ups): drop the offline copy and reload the newest version.
-  $("#refresh").addEventListener("click", async (e) => {
-    e.currentTarget.disabled = true;
-    e.currentTarget.textContent = "REFRESHING…";
+  const refreshNow = async () => {
+    const button = $("#refresh");
+    button.disabled = true;
+    button.textContent = "REFRESHING…";
     try { await Promise.all(((await navigator.serviceWorker?.getRegistrations()) || []).map((r) => r.unregister())); } catch {}
     try { if (window.caches) await Promise.all((await caches.keys()).map((k) => caches.delete(k))); } catch {}
     location.replace(location.pathname + "?refresh=" + Date.now().toString(36));
-  });
+  };
   const cards = [...document.querySelectorAll("li[data-id]")];
   const known = new Set(cards.map((li) => li.dataset.id));
   const load = () => {
@@ -214,9 +228,14 @@ ${section("Work in progress", "Still being built: these may change or break.", w
   };
 
   const pad = $("#keypad"), dots = [...pad.querySelectorAll(".dots span")];
-  let typed = "";
+  let typed = "", opener = null;
   const show = () => dots.forEach((d, i) => d.classList.toggle("on", i < typed.length));
-  const openPad = () => {
+  // For the grown-ups list, or (refreshing) to confirm a Refresh.
+  const openPad = (refreshing) => {
+    opener = refreshing ? $("#refresh") : $("#grown-up");
+    pad.classList.toggle("refreshing", refreshing);
+    pad.setAttribute("aria-label", refreshing ? "Refresh warning" : "Grown-ups code");
+    $("h3", pad).textContent = refreshing ? "Have internet? Enter the grown-ups code to refresh." : "Grown-ups code";
     typed = "";
     show();
     pad.hidden = false;
@@ -224,11 +243,12 @@ ${section("Work in progress", "Still being built: these may change or break.", w
   };
   const closePad = () => {
     pad.hidden = true;
-    $("#grown-up").focus();
+    opener.focus();
   };
-  $("#grown-up").onclick = openPad;
+  $("#grown-up").onclick = () => openPad(false);
+  $("#refresh").onclick = () => openPad(true);
   // From the main menu's GROWN-UPS button (?grown): ask for the code now.
-  if (new URLSearchParams(location.search).has("grown") && !document.body.classList.contains("grown")) openPad();
+  if (new URLSearchParams(location.search).has("grown") && !document.body.classList.contains("grown")) openPad(false);
   const press = (digit) => {
     if (typed.length >= CFG.code.length) return;
     typed += digit;
@@ -236,6 +256,7 @@ ${section("Work in progress", "Still being built: these may change or break.", w
     if (typed.length < CFG.code.length) return;
     if (typed === CFG.code) {
       pad.hidden = true;
+      if (pad.classList.contains("refreshing")) return refreshNow();
       setGrown(true);
       $(".release")?.focus();
     } else {
