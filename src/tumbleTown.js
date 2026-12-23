@@ -53,7 +53,7 @@ export function installTumbleTown() {
   entry.className = "choice";
   entry.dataset.game = "tumbletown";
   entry.setAttribute("aria-pressed", "false");
-  entry.innerHTML = `<span class="map-thumb"><img src="${preview}" alt="A pink roller-coaster track into a toy-block ice castle, with a bouncy ball flying at it" draggable="false"></span><strong>${TITLE}</strong><small>Knock down toy-block towns with a bouncy ball, a squeaky hammer or a mini tornado.</small>`;
+  entry.innerHTML = `<span class="map-thumb"><img src="${preview}" alt="A blue roller-coaster track into a toy-block candy village, with a bouncy ball knocking the gate apart" draggable="false"></span><strong>${TITLE}</strong><small>Knock down toy-block towns with a bouncy ball, a squeaky hammer or a mini tornado.</small>`;
   games.append(entry);
   entry.onclick = () => open();
 }
