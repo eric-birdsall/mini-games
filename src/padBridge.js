@@ -24,7 +24,8 @@
 // `padFaces = () => boolean` is true while Y X B A should press the arrow
 // keys ↑ ← → ↓ instead (Firefly Recall's diamond); Menu still pauses.
 // `padKeys = { pump: [key, code] }` sends another key than KEYS does for a
-// control (Tumble Town: X switches tools with T, as R resets).
+// control (Tumble Town: X switches tools with T, as R resets), and
+// `padKeys = { y: [key, code] }` gives the otherwise unused Y one.
 // `padSeats = () => boolean` is true while the game reads every controller
 // itself (Leaf Piles' four-player mode, Sumo Wrestling); the bridge then stays out of it.
 
@@ -264,6 +265,7 @@ export class PadBridge {
           this.key(name, false);
         else this.key(name, now[name]);
       }
+      if (root.padKeys?.y) this.key("y", now.y);
       return anyHeld(now) || anyHeld(was);
     }
     // Menu screens: move focus between buttons, A presses.

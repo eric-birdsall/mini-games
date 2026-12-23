@@ -85,4 +85,37 @@ for (const place of [iceCastle, candyVillage, spacePort]) {
     }
     assert.deepEqual(bad.slice(0, 12), []);
   });
+
+  test(`${place.name}: the helicopter keeps clear of everything`, () => {
+    const path = place.flight.track();
+    const length = path.getLength();
+    const steps = 700;
+    const rails = Array.from({ length: steps }, (_, i) =>
+      track.getPointAt(i / steps),
+    );
+    const bad = new Set();
+    let last = path.getTangentAt(0);
+    let [low, high] = [Infinity, 0];
+    for (let i = 1; i <= steps; i++) {
+      const p = path.getPointAt(i / steps);
+      const t = path.getTangentAt(i / steps);
+      low = Math.min(low, p.y);
+      high = Math.max(high, p.y);
+      for (const b of blocks) {
+        if (Math.abs(b.x - p.x) > 10 || Math.abs(b.z - p.z) > 10) continue;
+        const gap = blockDistance(b, p);
+        if (gap < 2.4)
+          bad.add(`${gap.toFixed(1)} m from ${spot(b)} at ${spot(p)}`);
+      }
+      for (const q of rails)
+        if (p.distanceTo(q) < 2.5) bad.add(`near the track at ${spot(p)}`);
+      if (Math.abs(t.y) > 0.5) bad.add(`steep at ${spot(p)}`);
+      const radius = length / steps / Math.max(1e-6, last.angleTo(t));
+      if (radius < 5) bad.add(`bend of ${radius.toFixed(1)} m at ${spot(p)}`);
+      last = t;
+    }
+    assert.deepEqual([...bad].slice(0, 14), []);
+    assert.ok(low < 14 && high > 22, `flies between ${low} and ${high} m`);
+    assert.ok(length > 230 && length < 380, `${length} m`);
+  });
 }

@@ -231,3 +231,18 @@
 .tumble-town .tt-tools button {
   cursor: none;
 }
+
+/* The coaster / helicopter button stands a little apart from the places. */
+.tt-ride {
+  margin-left: clamp(4px, 1.6vw, 18px);
+}
+
+/* On an upright phone the four buttons at the top make room for Pause. */
+@media (max-width: 520px) {
+  .tt-places {
+    left: auto;
+    right: 12px;
+    gap: 9px;
+    transform: none;
+  }
+}

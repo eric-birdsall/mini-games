@@ -108,3 +108,33 @@ test("with padFaces, Y X B A press ↑ ← → ↓ and B doesn't pause", () => {
     bridge.update(root, pad(), 1 / 60);
   }
 });
+
+test("a game can remap X and give Y a key; others never hear Y", () => {
+  const play = (padKeys) => {
+    const sent = [];
+    const root = {
+      padPlaying: () => true,
+      padKeys,
+      ownerDocument: { activeElement: null },
+      querySelector: () => null,
+      contains: () => false,
+      dispatchEvent: (event) => sent.push(`${event.type} ${event.code}`),
+    };
+    globalThis.KeyboardEvent ??= class {
+      constructor(type, init) {
+        Object.assign(this, init, { type });
+      }
+    };
+    const bridge = new PadBridge();
+    for (const held of [[], [PAD.Y], [], [PAD.X], []])
+      bridge.update(root, pad(held), 0.016);
+    return sent;
+  };
+  assert.deepEqual(play({ pump: ["t", "KeyT"], y: ["h", "KeyH"] }), [
+    "keydown KeyH",
+    "keyup KeyH",
+    "keydown KeyT",
+    "keyup KeyT",
+  ]);
+  assert.deepEqual(play(undefined), ["keydown KeyR", "keyup KeyR"]);
+});

@@ -4,6 +4,7 @@
 import {
   blockSet,
   climb,
+  flight,
   loopTrack,
   smoothstep,
   stretch,
@@ -245,6 +246,26 @@ function trackPoints() {
 // Outside the walls: look back at the castle, and go a bit faster.
 const outside = (along) => stretch(along, 0.74, 0.9, 0.06);
 
+// The helicopter: in high from the front, down among the roofs, round the
+// tower and out high again.
+const flightPoints = () => [
+  [10.8, 22.6, 51],
+  [12, 17.5, 36],
+  [13, 14, 22],
+  [13, 12.5, 9],
+  // Once around the keep, climbing.
+  ...climb(KEEP.x, KEEP.z, 13, 0, -1, 13, 21),
+  [17, 22, -16],
+  [27, 24, -26],
+  [39, 25, -23],
+  [46, 25, -6],
+  [47, 25, 14],
+  [43, 25.5, 34],
+  [35, 26, 51],
+  [24.5, 26.3, 61],
+  [15, 25.4, 60],
+];
+
 export const iceCastle = {
   name: "Ice kingdom",
   blocks,
@@ -263,6 +284,7 @@ export const iceCastle = {
     [10, 5, 18, 0.62 * outside(along)],
   ],
   pace: (along) => 1 + 0.5 * outside(along),
+  flight: flight(flightPoints(), KEEP, { x: 0, z: 0 }),
   look: {
     // Sunlight, sky light and the light bouncing off the ground.
     light: [0xffffff, 0xf2faff, 0xcfe6ff],

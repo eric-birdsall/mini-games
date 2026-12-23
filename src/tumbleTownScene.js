@@ -1,11 +1,14 @@
-// Tumble Town: knock down toy-block buildings with a bouncy ball, a squeaky
+// Tumble Town: knock down toy-block buildings with a baseball, a squeaky
 // hammer or a mini tornado. Three places: an ice kingdom, a candy village and
 // a space port. Moved here from Wreck and Relax's Kids Mode.
 // Each place is a slow roller-coaster ride through a world of about 4,000 toy
 // blocks. The blocks and tracks are in src/iceCastle.js, src/candyVillage.js
 // and src/spacePort.js; this file draws them, runs the ride and the physics.
+// The player can also swap the coaster for a helicopter, which flies itself
+// around the same place on a loop of its own (`flight` in those files).
 import * as T from "three";
 import * as C from "cannon-es";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { candyVillage } from "./candyVillage.js";
 import { iceCastle } from "./iceCastle.js";
@@ -14,12 +17,32 @@ import { spacePort } from "./spacePort.js";
 
 const WORLDS = [iceCastle, candyVillage, spacePort];
 export const PLACES = WORLDS.map((w) => w.name);
-export const TOOLS = ["Bouncy ball", "Squeaky hammer", "Mini tornado"];
+export const TOOLS = ["Baseball", "Squeaky hammer", "Mini tornado"];
 
-// The ride: metres per second on the flat, and how far ahead the rider can
-// knock things down.
-const RIDE_SPEED = 1.5;
-const REACH = 38;
+// The two ways round. `speed`: metres per second on the flat. `reach`: how far
+// off the player can knock things down. `throwing`: the ball's speed. `ahead`:
+// how many metres down the path to look. `lean`: how much to tip into bends.
+// `haze`: where the fog starts and ends.
+const RIDES = [
+  {
+    speed: 1.5,
+    reach: 38,
+    throwing: 36,
+    ahead: [4, 7, 10],
+    lean: 0.3,
+    haze: [45, 135],
+  },
+  {
+    speed: 2.4,
+    reach: 75,
+    throwing: 46,
+    ahead: [6, 11, 16],
+    lean: 0.45,
+    haze: [80, 230],
+  },
+];
+const COASTER = 0;
+const HELICOPTER = 1;
 // Past this many moving blocks, knock-on bumps stop waking more of them (the
 // tools always do), so a big crash can't slow the ride down.
 const BUSY = 260;
@@ -30,7 +53,8 @@ export function createTumbleTownScene(canvas) {
     S = new T.Scene(),
     cam = new T.PerspectiveCamera(62, 1, 0.1, 260);
   let sceneId = 0,
-    place = WORLDS[0];
+    place = WORLDS[0],
+    mode = COASTER;
   let world,
     blocks,
     balls,
@@ -365,6 +389,35 @@ export function createTumbleTownScene(canvas) {
       if (Math.hypot(away.x, away.z) < r) rouse(b);
     }
   }
+  // The red stitching round a baseball: one seam that curls over both sides,
+  // with little stitches across it.
+  const seamPoint = (t) =>
+    new V(
+      0.76 * Math.cos(t) + 0.24 * Math.cos(3 * t),
+      0.76 * Math.sin(t) - 0.24 * Math.sin(3 * t),
+      2 * Math.sqrt(0.76 * 0.24) * Math.sin(2 * t),
+    );
+  const stitching = (() => {
+    const line = new T.CatmullRomCurve3(
+        Array.from({ length: 48 }, (_, i) => seamPoint((i / 48) * Math.PI * 2)),
+        true,
+      ),
+      pieces = [new T.TubeGeometry(line, 96, 0.035, 5, true)],
+      turn = new T.Matrix4();
+    for (let i = 0; i < 44; i++) {
+      const out = line.getPointAt(i / 44).normalize(),
+        along = line.getTangentAt(i / 44),
+        across = new V().crossVectors(along, out).normalize();
+      pieces.push(
+        new T.BoxGeometry(0.26, 0.04, 0.045).applyMatrix4(
+          turn
+            .makeBasis(across, new V().crossVectors(out, across), out)
+            .setPosition(out.multiplyScalar(1.0)),
+        ),
+      );
+    }
+    return mergeGeometries(pieces);
+  })();
   const mallet = new T.Group(),
     wind = new T.Group();
   S.add(mallet, wind);
@@ -418,13 +471,13 @@ export function createTumbleTownScene(canvas) {
   }
   function use(p, dir) {
     if (tool === 0) {
-      // The ball is thrown from the rider's lap and flies straight to the
+      // The baseball is thrown from the rider's lap and flies straight to the
       // crosshair; gravity takes over once it hits something.
       const size = 0.35,
         start = cam.position.clone().addScaledVector(dir, 1.6);
       start.y -= 0.5;
-      let o = toy(S, sphere, 0xff3744, ...start.toArray(), size);
-      toy(o, stripe, 0xfff7cf, 0, 0, 0, 1);
+      let o = toy(S, sphere, 0xfffdf6, ...start.toArray(), size);
+      toy(o, stitching, 0xe0243c, 0, 0, 0, 1);
       let b = (o.body = new C.Body({
         mass: 11,
         shape: new C.Sphere(size),
@@ -435,7 +488,7 @@ export function createTumbleTownScene(canvas) {
       // It slips past anything it would only graze on the way.
       b.slipUntil = go.length() - 1.6;
       if (b.slipUntil > 0) b.collisionFilterMask = 0;
-      go.setLength(36);
+      go.setLength(RIDES[mode].throwing);
       b.velocity.set(go.x, go.y, go.z);
       b.floating = true;
       b.angularVelocity.set(4, 2, 0);
@@ -547,44 +600,69 @@ export function createTumbleTownScene(canvas) {
     stepNearby(dt);
     sync();
   }
-  // ---- The ride: the camera rolls along the track like a slow coaster.
-  const tracks = WORLDS.map((w) => w.track()),
-    calm = matchMedia("(prefers-reduced-motion: reduce)").matches,
+  // ---- The ride: the camera rolls along the track like a slow coaster, or
+  // flies round in the helicopter. Each keeps its own place on its own loop.
+  const routes = WORLDS.map((w) =>
+    [w, w.flight].map((path) => {
+      const track = path.track();
+      return {
+        path,
+        track,
+        length: track.getLength(),
+        along: path.start,
+        speed: 0,
+      };
+    }),
+  );
+  let route = routes[0][COASTER];
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches,
     eye = new V(),
     look = new V(),
+    facing = new V(),
     ahead = new V(),
     side = new V(),
     level = new T.Matrix4(),
     UP = new V(0, 1, 0);
-  let track = tracks[0],
-    trackLength = track.getLength(),
-    along = 0,
-    speed = RIDE_SPEED,
-    bank = 0,
+  let bank = 0,
     // Where the player has turned to look, on top of the ride's own view.
     turned = 0,
     tilted = 0;
   const wrap = (u) => ((u % 1) + 1) % 1;
   function placeRider(dt) {
+    const { track, length, along, path } = route,
+      { ahead: metresAhead, lean } = RIDES[mode];
     track.getPointAt(along, eye);
     // Look a little way down the track, averaged so bends come in softly.
     look.set(0, 0, 0);
-    for (const metres of [4, 7, 10])
-      look.add(track.getPointAt(wrap(along + metres / trackLength), ahead));
+    for (const metres of metresAhead)
+      look.add(track.getPointAt(wrap(along + metres / length), ahead));
     look.divideScalar(3).sub(eye).normalize();
     // Lean into bends.
     track.getTangentAt(along, side);
     const bend = side.x * look.z - side.z * look.x;
-    bank += ((calm ? 0 : -bend * 0.3) - bank) * Math.min(1, dt * 2);
+    bank += ((calm ? 0 : -bend * lean) - bank) * Math.min(1, dt * 2);
     // Turn a little towards whatever is worth looking at here.
-    for (const [x, y, z, much] of place.gaze(eye, along)) {
+    for (const [x, y, z, much] of path.gaze(eye, along)) {
       side.set(x - eye.x, y - eye.y, z - eye.z).normalize();
       look.lerp(side, much).normalize();
+    }
+    // The helicopter swings round gently, however sharply that changes.
+    if (mode === HELICOPTER) {
+      if (dt > 0 && dt < 1) facing.lerp(look, Math.min(1, dt * 0.75));
+      else facing.copy(look);
+      // (A half turn would pass through nothing at all: go round instead.)
+      if (facing.length() < 0.2) facing.set(-look.z, look.y, look.x);
+      look.copy(facing.normalize());
     }
     look.add(eye);
     cam.position.copy(eye);
     level.lookAt(eye, look, UP);
     cam.quaternion.setFromRotationMatrix(level);
+    // The cockpit faces the way the helicopter does; the player looks around
+    // inside it.
+    cockpit.position.copy(eye);
+    cockpit.quaternion.copy(cam.quaternion);
+    cockpit.rotateZ(bank);
     // Free look: all the way round, and up and down short of straight.
     const slope = Math.asin(T.MathUtils.clamp(look.y - eye.y, -1, 1));
     tilted = T.MathUtils.clamp(tilted, -1.2 - slope, 1.3 - slope);
@@ -594,20 +672,26 @@ export function createTumbleTownScene(canvas) {
     cam.updateMatrixWorld();
   }
   function ride(dt) {
+    const { track, length, path } = route,
+      flying = mode === HELICOPTER;
     // A touch slower uphill and a touch faster downhill.
-    track.getTangentAt(along, side);
+    track.getTangentAt(route.along, side);
     const target =
-      RIDE_SPEED * (1 - side.y * (side.y > 0 ? 1.2 : 0.9)) * place.pace(along);
-    speed += (target - speed) * Math.min(1, dt * 0.8);
-    along = wrap(along + (speed * dt) / trackLength);
+      RIDES[mode].speed *
+      (1 - side.y * (side.y > 0 ? 1.2 : 0.9)) *
+      path.pace(route.along);
+    route.speed += (target - route.speed) * Math.min(1, dt * 0.8);
+    route.along = wrap(route.along + (route.speed * dt) / length);
     placeRider(dt);
-    // Sweep fallen blocks off the track, a little ahead of the rider, so none
+    if (flying) rotor.rotation.y += dt * (calm ? 1.5 : 5);
+    // Sweep fallen blocks off the track (or out of the air), a little ahead of the rider, so none
     // ends up in their face. Blocks still in place are never that close.
     for (const b of blocks) {
       if (b.position.distanceSquared(eye) > 25) continue;
+      if (flying && !b.fallen && !moving.has(b)) continue;
       const clear = b.fallen ? 2.1 : 1.3,
         ahead = b.fallen ? 1.2 : 0;
-      track.getTangentAt(along, side);
+      track.getTangentAt(route.along, side);
       const near = b.pointToLocalFrame(
         new C.Vec3(eye.x + side.x * ahead, eye.y - 0.3, eye.z + side.z * ahead),
       );
@@ -632,11 +716,113 @@ export function createTumbleTownScene(canvas) {
     }
     // Balls left far behind go away.
     balls = balls.filter((o) => {
-      if (o.body.position.distanceTo(eye) < 70) return true;
+      if (o.body.position.distanceTo(eye) < 110) return true;
       world.removeBody(o.body);
       S.remove(o);
       return false;
     });
+  }
+  // ---- The helicopter's cockpit: a glass bubble with a dashboard at the
+  // bottom, so there's little in the way when looking around.
+  const cockpit = new T.Group(),
+    dash = new T.Group(),
+    rotor = new T.Group();
+  cockpit.add(dash);
+  cockpit.visible = false;
+  S.add(cockpit);
+  buildCockpit();
+  function buildCockpit() {
+    const part = (parent, g, color, ...where) => {
+      const o = toy(parent, g, color, ...where);
+      o.castShadow = o.receiveShadow = false;
+      return o;
+    };
+    const RED = 0xf4484a,
+      NAVY = 0x254486,
+      CREAM = 0xfff8e8;
+    // A low dashboard, with a pair of dials in a pod at each end.
+    part(dash, rounded, NAVY, 0, -0.9, -1.35, 2.1, 0.5, 0.42);
+    part(dash, rounded, RED, 0, -0.645, -1.35, 2.14, 0.05, 0.46);
+    const dial = new T.CylinderGeometry(1, 1, 1, 24);
+    for (const [x, color, turn] of [
+      [-0.83, 0x63ddf9, 0.7],
+      [-0.63, 0xffcb21, -0.5],
+      [0.63, 0x7ee08a, 1.1],
+      [0.83, 0xff8550, -0.9],
+    ]) {
+      part(dash, rounded, NAVY, x, -0.56, -1.3, 0.21, 0.21, 0.16);
+      for (const [c, size, out] of [
+        [CREAM, 0.085, 0],
+        [color, 0.066, 0.012],
+      ])
+        part(
+          cockpit,
+          dial,
+          c,
+          x,
+          -0.56,
+          -1.215 + out,
+          size,
+          0.02,
+          size,
+        ).rotation.x = Math.PI / 2;
+      part(dash, rounded, NAVY, x, -0.56, -1.185, 0.016, 0.1, 0.01).rotation.z =
+        turn;
+    }
+    // The window frame: posts at the front corners and the back, joined by a
+    // rail above and a sill below on each side.
+    const bar = (from, to, thick, color) => {
+      const a = new V(...from),
+        b = new V(...to),
+        o = part(
+          cockpit,
+          rounded,
+          color,
+          0,
+          0,
+          0,
+          thick,
+          thick,
+          a.distanceTo(b),
+        );
+      o.position.copy(a).add(b).multiplyScalar(0.5);
+      o.lookAt(b);
+    };
+    for (const s of [-1, 1]) {
+      bar([s * 1.02, -0.72, -1.4], [s * 0.86, 0.98, -0.75], 0.075, RED);
+      bar([s * 0.86, 0.98, -0.75], [s * 0.86, 0.98, 1], 0.075, RED);
+      bar([s * 1.02, -0.8, -1.4], [s * 1.02, -0.8, 1], 0.1, RED);
+      bar([s * 0.86, 0.98, 1], [s * 1.02, -0.8, 1], 0.075, RED);
+      // The landing skids, for anyone looking down.
+      bar([s * 1.05, -1.75, -1.7], [s * 1.05, -1.75, 1.2], 0.09, CREAM);
+      for (const z of [-0.9, 0.6])
+        bar([s * 1.02, -0.8, z], [s * 1.05, -1.75, z], 0.06, CREAM);
+    }
+    bar([-0.86, 0.98, -0.75], [0.86, 0.98, -0.75], 0.075, RED);
+    bar([-0.86, 0.98, 1], [0.86, 0.98, 1], 0.075, RED);
+    // Four blades turning overhead, in a faint blur.
+    rotor.position.set(0, 1.5, 0.1);
+    cockpit.add(rotor);
+    part(rotor, dial, NAVY, 0, 0, 0, 0.16, 0.2, 0.16);
+    const blur = new T.Mesh(
+      new T.CircleGeometry(5.05, 48),
+      new T.MeshBasicMaterial({
+        color: NAVY,
+        transparent: true,
+        opacity: 0.09,
+        side: T.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    blur.rotation.x = Math.PI / 2;
+    rotor.add(blur);
+    for (let i = 0; i < 4; i++) {
+      const blade = new T.Group();
+      blade.rotation.y = (i * Math.PI) / 2;
+      rotor.add(blade);
+      part(blade, rounded, NAVY, 0, 0, -2.4, 0.24, 0.035, 4.6);
+      part(blade, rounded, 0xffcb21, 0, 0, -4.8, 0.25, 0.037, 0.5);
+    }
   }
   const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   r.setPixelRatio(Math.min(devicePixelRatio, 1.6));
@@ -658,7 +844,7 @@ export function createTumbleTownScene(canvas) {
   sun.position.set(-36, 64, 36);
   const sky = new T.HemisphereLight(0xfffaff, 0xffecd1, 1.9);
   S.add(sun, sky);
-  S.fog = new T.Fog(0xe4fcff, 45, 135);
+  S.fog = new T.Fog(0xe4fcff, ...RIDES[mode].haze);
   // ---- The countryside and the coaster track, made the first time a place is
   // visited.
   const scenery = [];
@@ -707,6 +893,7 @@ export function createTumbleTownScene(canvas) {
     }
     for (const [shape, color, ...where] of extras || [])
       toy(land, shapes[shape], color, ...where).castShadow = false;
+    const { track } = routes[sceneId][COASTER];
     // The coaster track: two rails, a tie every metre or so, and posts down
     // to the ground wherever nothing is in the way.
     const n = 702, // a multiple of 3, so the ties meet evenly
@@ -791,6 +978,8 @@ export function createTumbleTownScene(canvas) {
       aspect = w / h0;
     cam.aspect = aspect;
     cam.fov = aspect > 1 ? 62 : 76;
+    // On an upright phone more shows below, so the dashboard sits lower.
+    dash.position.y = aspect > 1 ? 0 : -0.27;
     cam.updateProjectionMatrix();
     r.setSize(w, h0, false);
   }
@@ -816,24 +1005,65 @@ export function createTumbleTownScene(canvas) {
     o.start();
     o.stop(t + time);
   }
+  // A soft chop-chop-chop while flying: low noise, pulsing with the blades.
+  let chop;
+  function hum() {
+    if (!audio) return;
+    if (!chop) {
+      const seconds = 2,
+        noise = audio.createBuffer(
+          1,
+          audio.sampleRate * seconds,
+          audio.sampleRate,
+        ),
+        data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const beat = ((i / audio.sampleRate) * 9) % 1;
+        data[i] = (Math.random() * 2 - 1) * (0.15 + 0.85 * (1 - beat) ** 3);
+      }
+      const source = audio.createBufferSource(),
+        soft = audio.createBiquadFilter();
+      source.buffer = noise;
+      source.loop = true;
+      soft.type = "lowpass";
+      soft.frequency.value = 260;
+      chop = audio.createGain();
+      chop.gain.value = 0;
+      source.connect(soft).connect(chop).connect(audio.destination);
+      source.start();
+    }
+    chop.gain.setTargetAtTime(
+      mode === HELICOPTER ? 0.11 : 0,
+      audio.currentTime,
+      0.25,
+    );
+  }
   function unlock() {
     try {
       audio ??= new AudioContext();
       audio.resume().catch(() => {});
+      hum();
     } catch {}
   }
   function theme() {
     place = WORLDS[sceneId];
-    track = tracks[sceneId];
-    trackLength = track.getLength();
     scenery[sceneId] ??= buildScenery();
     scenery.forEach((land, i) => (land.visible = i === sceneId));
     const [sunColor, skyColor, glow] = place.look.light;
     sun.color.set(sunColor);
     sky.color.set(skyColor);
     sky.groundColor.set(glow);
-    along = place.start;
-    speed = RIDE_SPEED;
+    for (const [i, start] of routes[sceneId].entries()) {
+      start.along = start.path.start;
+      start.speed = RIDES[i].speed;
+    }
+    board();
+  }
+  // Get on the coaster or into the helicopter, wherever it had got to.
+  function board() {
+    route = routes[sceneId][mode];
+    cockpit.visible = mode === HELICOPTER;
+    [S.fog.near, S.fog.far] = RIDES[mode].haze;
     bank = turned = tilted = 0;
     placeRider(0);
   }
@@ -853,8 +1083,9 @@ export function createTumbleTownScene(canvas) {
     let hit = ray.intersectObject(brick, false)[0];
     let p = hit?.point || ray.ray.intersectPlane(floor, new V());
     // Far-off taps still go that way, as far as the rider can reach.
-    if (!p || p.distanceTo(cam.position) > REACH)
-      p = ray.ray.at(REACH, new V());
+    const { reach } = RIDES[mode];
+    if (!p || p.distanceTo(cam.position) > reach)
+      p = ray.ray.at(reach, new V());
     use(p, ray.ray.direction.clone());
   }
   theme();
@@ -872,10 +1103,11 @@ export function createTumbleTownScene(canvas) {
     },
     // For testing: where the ride is (0 to 1), and how much is simulated.
     get ride() {
+      const { along, speed } = route;
       return { along, speed, inWorld: joined.size, moving: moving.size };
     },
     set ride(u) {
-      along = wrap(u);
+      route.along = wrap(u);
       placeRider(1);
     },
     // How much the ride's view takes in from top to bottom, in radians.
@@ -889,6 +1121,20 @@ export function createTumbleTownScene(canvas) {
     },
     get place() {
       return sceneId;
+    },
+    // Flying the helicopter, rather than riding the coaster?
+    get flying() {
+      return mode === HELICOPTER;
+    },
+    setFlying(on) {
+      mode = on ? HELICOPTER : COASTER;
+      board();
+      unlock();
+      tone(on ? 260 : 620, on ? 720 : 240, 0.4);
+    },
+    // Silence while the game is paused; `unlock` brings the sound back.
+    hush() {
+      audio?.suspend?.().catch?.(() => {});
     },
     get tool() {
       return tool;

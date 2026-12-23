@@ -3,6 +3,7 @@
 import {
   blockSet,
   climb,
+  flight,
   loopTrack,
   smoothstep,
   stretch,
@@ -307,6 +308,29 @@ const trackPoints = () => [
 
 const outside = (along) => stretch(along, 0.77, 0.9, 0.05);
 
+// The helicopter: in high from the front, down among the roofs, round the
+// tower and out high again.
+const flightPoints = () => [
+  [-1, 21.5, 47],
+  [-0.5, 16, 36],
+  [-0.5, 11.5, 25],
+  // Down between the gingerbread house and the birthday cake.
+  [-0.5, 9, 15],
+  [-0.4, 9.8, 6],
+  [-3, 12, -1.4],
+  // Once around the striped tower, climbing.
+  ...climb(TOWER.x, TOWER.z, 11, Math.PI, 1, 12.4, 20),
+  [-8, 21, -19],
+  [-17, 22.5, -29],
+  [-30, 23.5, -29],
+  [-40, 24, -17],
+  [-44, 24, 2],
+  [-42, 24.5, 24],
+  [-32, 25, 42],
+  [-19, 25.5, 54],
+  [-7, 24.5, 55],
+];
+
 export const candyVillage = {
   name: "Candy village",
   blocks,
@@ -324,6 +348,7 @@ export const candyVillage = {
     [2, 5, 18, 0.62 * outside(along)],
   ],
   pace: (along) => 1 + 0.5 * outside(along),
+  flight: flight(flightPoints(), TOWER, { x: 0, z: 0 }),
   look: {
     // Sunlight, sky light and the light bouncing off the ground.
     light: [0xffeed2, 0xfffaff, 0xffecd1],

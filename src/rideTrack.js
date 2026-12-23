@@ -39,6 +39,31 @@ export function smoothstep(x, lo, hi) {
 export const stretch = (along, lo, hi, ease = 0.05) =>
   smoothstep(along, lo - ease, lo) * (1 - smoothstep(along, hi, hi + ease));
 
+// Helicopter mode: a loop flown by the same rules as the track. `points` are
+// eye positions; the pilot faces the tower while circling it, and the town
+// while out over the countryside.
+export const flight = (points, tower, town) => ({
+  track: () => loopTrack(points),
+  start: 0,
+  gaze: (eye) => [
+    [
+      tower.x,
+      eye.y - 3,
+      tower.z,
+      0.5 *
+        (1 - smoothstep(Math.hypot(eye.x - tower.x, eye.z - tower.z), 15, 22)),
+    ],
+    [
+      town.x,
+      4,
+      town.z,
+      0.94 * smoothstep(Math.hypot(eye.x - town.x, eye.z - town.z), 23, 36),
+    ],
+  ],
+  // Quicker on the way round outside.
+  pace: (along) => 1 + 0.6 * stretch(along, 0.68, 0.92, 0.06),
+});
+
 // Collects blocks. Each is one high and one deep and `width` long; x, z are
 // its middle and y its base. `turn` lays the long side along z. `parts` are
 // ornaments fixed to it: [shape, color, x, y, z, w, h, d, tip], measured from

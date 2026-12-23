@@ -4,6 +4,7 @@
 import {
   blockSet,
   climb,
+  flight,
   loopTrack,
   smoothstep,
   stretch,
@@ -314,6 +315,26 @@ const trackPoints = () => [
 
 const outside = (along) => stretch(along, 0.78, 0.9, 0.05);
 
+// The helicopter: in high from the front, down among the roofs, round the
+// tower and out high again.
+const flightPoints = () => [
+  [7.4, 20.6, 47],
+  [6, 16, 33],
+  [6, 14, 20],
+  [7.4, 11.6, 6],
+  // Once around the giant rocket, climbing.
+  ...climb(ROCKET.x, ROCKET.z, 14, 0, -1, 10, 20),
+  [12, 21, -18],
+  [22, 23, -29],
+  [35, 24, -28],
+  [44, 24, -11],
+  [46, 24.5, 12],
+  [41, 25, 34],
+  [32, 25.5, 50],
+  [21, 25.5, 59],
+  [11.6, 24, 57],
+];
+
 export const spacePort = {
   name: "Space port",
   blocks,
@@ -332,6 +353,7 @@ export const spacePort = {
     [-4, 7, 14, 0.62 * outside(along)],
   ],
   pace: (along) => 1 + 0.5 * outside(along),
+  flight: flight(flightPoints(), ROCKET, { x: 0, z: 0 }),
   look: {
     // Sunlight, sky light and the light bouncing off the ground.
     light: [0xffffff, 0xf4f6ff, 0xd5def2],
