@@ -30,6 +30,11 @@
   cursor: crosshair;
 }
 
+/* On the ride the crosshair does the aiming; the mouse is just a pointer. */
+.tumble-town.tt-riding canvas {
+  cursor: default;
+}
+
 .tumble-town .tt-places button,
 .tumble-town .tt-tools button,
 .tumble-town .tt-pause,

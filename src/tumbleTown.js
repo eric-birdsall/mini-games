@@ -9,7 +9,7 @@ import "./tumbleTown.css";
 
 const TITLE = "Tumble Town";
 const HOW_TO =
-  "Knock down the toy-block buildings! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. Then tap or click a building to use it. Pick a place at the top: the ice kingdom, where you ride a slow roller coaster through the castle and move the mouse to look around, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD move the aim, Space uses the tool, R switches tools, I J K L look around on the ride. On Xbox, the left stick aims, the right stick looks around on the ride, A uses the tool, X switches tools, and the pause menu picks a place.";
+  "Knock down the toy-block buildings! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. Then tap or click a building to use it. In the ice kingdom the tool hits whatever is under the circle in the middle. Pick a place at the top: the ice kingdom, where you ride a slow roller coaster through the castle and move the mouse or drag a finger to look around, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD aim, Space uses the tool, R switches tools. On Xbox, either stick looks around on the ride and the left stick aims elsewhere, A uses the tool, X switches tools, and the pause menu picks a place.";
 const ICONS = {
   "Ice kingdom":
     '<svg viewBox="0 0 64 64"><path fill="#4687db" d="M6 23H21V35H43V23H58V58H6Z"/><path fill="#77dafa" d="M22 17H42V55H22Z"/><path fill="#906def" d="M2 24L13 6 25 24M19 18L32 0 45 18M39 24L51 6 62 24"/><path fill="white" d="M26 58V47Q32 36 38 47V58M32 21L38 29 32 37 26 29"/></svg>',
@@ -38,7 +38,8 @@ const AIM_KEYS = {
   KeyD: [1, 0],
   ArrowRight: [1, 0],
 };
-// Looking around on the ice kingdom's ride: I J K L, or the right stick.
+// Looking around on the ice kingdom's ride: I J K L or the right stick (the
+// aiming keys and left stick do the same there).
 const LOOK_KEYS = {
   KeyI: [0, -1],
   KeyK: [0, 1],
@@ -47,6 +48,7 @@ const LOOK_KEYS = {
 };
 const LOOK_SPEED = 1.6; // radians per second (keys, stick, screen edges)
 const MOUSE_LOOK = 2.2; // radians for a mouse move the width of the screen
+const TAP_SLOP = 12; // a finger that moves less than this (px) is a tap
 const EDGE = 0.03; // resting the mouse this close to an edge keeps turning
 
 export function installTumbleTown() {
@@ -102,6 +104,7 @@ function open() {
   let previous = performance.now();
   const held = new Set();
   const looking = new Set();
+  const fingers = new Map(); // on the ride: fingers down, and if they've dragged
   let mouse = null; // where the mouse last was, while it's over the game
   const aim = { x: 0.5, y: 0.45, shown: false };
 
@@ -118,19 +121,30 @@ function open() {
   }
   const setPlace = (i) => {
     scene.setPlace(i);
+    fingers.clear();
+    aim.shown = false;
+    dialog.classList.toggle("tt-riding", scene.riding);
+    placeAim();
     showPicks();
   };
   const setTool = (i) => {
     scene.setTool(i);
     showPicks();
   };
+  // On the ride the crosshair stays in the middle and the view turns; in the
+  // other places the view stays put and the crosshair moves.
   function placeAim() {
-    aimDot.hidden = !aim.shown || state !== "playing";
-    aimDot.style.left = `${aim.x * 100}%`;
-    aimDot.style.top = `${aim.y * 100}%`;
+    const { riding } = scene;
+    aimDot.hidden = !(riding || aim.shown) || state !== "playing";
+    aimDot.style.left = riding ? "50%" : `${aim.x * 100}%`;
+    aimDot.style.top = riding ? "50%" : `${aim.y * 100}%`;
   }
   function useAtAim() {
     const box = canvas.getBoundingClientRect();
+    if (scene.riding) {
+      scene.tap(box.left + box.width / 2, box.top + box.height / 2);
+      return;
+    }
     aim.shown = true;
     placeAim();
     scene.tap(box.left + aim.x * box.width, box.top + aim.y * box.height);
@@ -146,7 +160,7 @@ function open() {
         dx += AIM_KEYS[code][0];
         dy += AIM_KEYS[code][1];
       }
-      if (dx || dy) {
+      if ((dx || dy) && !scene.riding) {
         const box = canvas.getBoundingClientRect();
         const step = AIM_SPEED * dt;
         aim.x = Math.min(
@@ -157,8 +171,8 @@ function open() {
         aim.shown = true;
         placeAim();
       }
-      let lx = 0;
-      let ly = 0;
+      let lx = scene.riding ? dx : 0;
+      let ly = scene.riding ? dy : 0;
       for (const code of looking) {
         lx += LOOK_KEYS[code][0];
         ly += LOOK_KEYS[code][1];
@@ -171,7 +185,10 @@ function open() {
         ly += +(my > 1 - EDGE) - +(my < EDGE);
       }
       if (lx || ly)
-        scene.lookAround(lx * LOOK_SPEED * dt, ly * LOOK_SPEED * 0.7 * dt);
+        scene.lookAround(
+          Math.sign(lx) * LOOK_SPEED * dt,
+          Math.sign(ly) * LOOK_SPEED * 0.7 * dt,
+        );
       scene.step(dt);
     }
     scene.render();
@@ -189,6 +206,7 @@ function open() {
     state = "paused";
     held.clear();
     looking.clear();
+    fingers.clear();
     mouse = null;
     placeAim();
     setPauseScreen(dialog, true);
@@ -243,8 +261,8 @@ function open() {
     looking.delete(event.code);
   });
 
-  // Moving the mouse looks around. The cursor stays free, so it still points
-  // at blocks and buttons.
+  // Moving the mouse looks around. The cursor stays free, so it can still
+  // reach the buttons.
   dialog.addEventListener("pointermove", (event) => {
     if (state !== "playing" || event.pointerType !== "mouse") return;
     if (mouse) {
@@ -263,11 +281,53 @@ function open() {
   dialog.addEventListener("pointerleave", () => (mouse = null));
 
   canvas.addEventListener("pointerdown", (event) => {
-    if (state !== "playing" || event.button !== 0 || !event.isPrimary) return;
+    if (state !== "playing" || event.button !== 0) return;
+    if (scene.riding) {
+      if (event.pointerType === "mouse") {
+        useAtAim();
+        return;
+      }
+      // A finger might be about to drag, so a tap counts when it lifts.
+      fingers.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+        dragging: false,
+      });
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch {}
+      return;
+    }
+    if (!event.isPrimary) return;
     aim.shown = false;
     placeAim();
     scene.tap(event.clientX, event.clientY);
   });
+
+  // Dragging a finger pulls the view along with it.
+  canvas.addEventListener("pointermove", (event) => {
+    const finger = fingers.get(event.pointerId);
+    if (!finger || state !== "playing") return;
+    const dx = event.clientX - finger.x;
+    const dy = event.clientY - finger.y;
+    if (!finger.dragging && Math.hypot(dx, dy) < TAP_SLOP) return;
+    finger.dragging = true;
+    finger.x = event.clientX;
+    finger.y = event.clientY;
+    const scale = scene.viewAngle / canvas.clientHeight;
+    scene.lookAround(-dx * scale, -dy * scale);
+  });
+  canvas.addEventListener("pointerup", (event) => {
+    const finger = fingers.get(event.pointerId);
+    fingers.delete(event.pointerId);
+    if (finger && !finger.dragging && state === "playing") {
+      scene.unlock();
+      useAtAim();
+    }
+  });
+  canvas.addEventListener("pointercancel", (event) =>
+    fingers.delete(event.pointerId),
+  );
 
   const onResize = () => scene.resize();
   window.addEventListener("resize", onResize);
@@ -286,6 +346,8 @@ function open() {
   );
 
   dialog.showModal();
+  dialog.classList.toggle("tt-riding", scene.riding);
+  placeAim();
   scene.resize();
   canvas.focus({ preventScroll: true });
   frame = requestAnimationFrame(tick);

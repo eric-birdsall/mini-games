@@ -480,6 +480,14 @@ export function createTumbleTownScene(canvas) {
       allowSleep: true,
     });
     world.solver.iterations = 7;
+    world.addEventListener("preStep", () => {
+      for (const { body } of balls)
+        if (body.floating) {
+          body.force.y += body.mass * GRAVITY;
+          if (body.position.distanceTo(body.initPosition) > body.slipUntil)
+            body.collisionFilterMask = -1;
+        }
+    });
     world.broadphase = new C.SAPBroadphase(world);
     world.defaultContactMaterial.friction = 0.48;
     for (let m of [plastic, rubber])
@@ -603,8 +611,8 @@ export function createTumbleTownScene(canvas) {
   }
   function use(p, dir) {
     if (tool === 0) {
-      // On the ride the ball is thrown from the rider's lap, with enough arc to
-      // land where they tapped.
+      // On the ride the ball is thrown from the rider's lap and flies straight
+      // to the crosshair; gravity takes over once it hits something.
       const size = riding ? 0.35 : 0.58;
       let start = riding
         ? cam.position.clone().addScaledVector(dir, 1.6)
@@ -619,17 +627,18 @@ export function createTumbleTownScene(canvas) {
         material: rubber,
       }));
       if (riding) {
-        const go = p.clone().sub(start),
-          time = Math.max(0.08, go.length() / 32);
-        b.velocity.set(
-          go.x / time,
-          go.y / time + (GRAVITY * time) / 2,
-          go.z / time,
-        );
+        const go = p.clone().sub(start);
+        // It slips past anything it would only graze on the way.
+        b.slipUntil = go.length() - 1.6;
+        if (b.slipUntil > 0) b.collisionFilterMask = 0;
+        go.setLength(36);
+        b.velocity.set(go.x, go.y, go.z);
+        b.floating = true;
       } else b.velocity.set(dir.x * 25, dir.y * 25 + 2.9, dir.z * 25);
       b.angularVelocity.set(4, 2, 0);
       world.addBody(b);
       b.addEventListener("collide", (e) => {
+        b.floating = false;
         if (Math.abs(e.contact.getImpactVelocityAlongNormal()) > 3) {
           const at = b.position.clone(),
             burst = !o.burst && e.body !== world.bodies[0];
@@ -1158,6 +1167,13 @@ export function createTumbleTownScene(canvas) {
     set ride(u) {
       along = wrap(u);
       placeRider(1);
+    },
+    get riding() {
+      return riding;
+    },
+    // How much the ride's view takes in from top to bottom, in radians.
+    get viewAngle() {
+      return T.MathUtils.degToRad(rideCam.fov);
     },
     // Look around from the ride: radians to the right and down.
     lookAround(right, down) {
