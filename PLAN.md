@@ -170,6 +170,8 @@ Treat every zip as untrusted:
 
 **Phase 0: prove it on the iPad.** A throwaway page that records one phrase, makes an MP3, plays it, saves a zip and reads it back. Try it in Safari, in a Home Screen app and in Chrome on a computer. _Done when all three work, or we know which need another way._
 
+The page is built: `play/voice-test/` on the site (`src/voice/testPage.js`). Its recording and zip code (`src/voice/capture.js`, `src/voice/pack.js`) is meant to be kept; the page itself is deleted once the results are in.
+
 **Phase 1: play in a parent's voice.** The shared speaker, device storage and zip reading, for Perfect Pizza. Test with a hand-made zip. _Done when an added zip changes the voice, and removing it brings the built-in voice back._
 
 **Phase 2: the recording screen.** The tile, sound check, record and review, autosave, "Use it now" and "Save a copy", for Perfect Pizza. _Done when a parent can record on a computer and hear it on the iPad._

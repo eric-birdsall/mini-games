@@ -73,6 +73,34 @@ function homeLinks() {
         fileName: "play/index.html",
         source: homeLinksPage(base),
       });
+      // The voice test page also needs its own manifest, or its Home Screen
+      // icon would open the main menu.
+      const voiceTest = bundle["play/voice-test/index.html"];
+      if (voiceTest) {
+        voiceTest.source = String(voiceTest.source).replace(
+          /<link rel="manifest" href="[^"]*"/,
+          `<link rel="manifest" href="${base}play/voice-test/manifest.webmanifest"`,
+        );
+        this.emitFile({
+          type: "asset",
+          fileName: "play/voice-test/manifest.webmanifest",
+          source: JSON.stringify({
+            id: `${base}play/voice-test/`,
+            name: "Voice Test",
+            short_name: "Voice Test",
+            start_url: `${base}play/voice-test/`,
+            scope: base,
+            display: "standalone",
+            theme_color: "#2a1641",
+            background_color: "#2a1641",
+            icons: [192, 512].map((size) => ({
+              src: `${base}icons/icon-${size}.png`,
+              sizes: `${size}x${size}`,
+              type: "image/png",
+            })),
+          }),
+        });
+      }
       // The game list is the Home Screen launcher: its own manifest starts
       // there, full screen, as "Mini Games".
       this.emitFile({
@@ -180,6 +208,12 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
+    build: {
+      rollupOptions: {
+        // The second page is a throwaway test for PLAN.md's Phase 0.
+        input: ["index.html", "play/voice-test/index.html"],
+      },
+    },
     // The game icons (the menu's tiles) are in public-pages/ in every mode.
     publicDir: "public-pages",
     ...(mode !== "pages"

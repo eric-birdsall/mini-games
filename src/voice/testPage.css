@@ -1,0 +1,90 @@
+body {
+  margin: 0;
+  background: #2a1641;
+  color: #fff;
+  font:
+    600 19px/1.45 "Nunito Variable",
+    system-ui,
+    sans-serif;
+}
+#voice-test {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: max(24px, env(safe-area-inset-top)) 20px
+    max(40px, env(safe-area-inset-bottom));
+}
+h1,
+h2,
+p {
+  margin: 0 0 10px;
+}
+h1 {
+  font-size: 34px;
+}
+h2 {
+  font-size: 23px;
+}
+section {
+  margin-top: 16px;
+  padding: 20px;
+  border-radius: 18px;
+  background: #3b2359;
+}
+section[data-mark]::before {
+  content: attr(data-mark);
+  float: right;
+  font-size: 28px;
+  line-height: 1;
+}
+section[data-mark="✓"]::before {
+  color: #6be38f;
+}
+section[data-mark="✗"]::before {
+  color: #ffb35c;
+}
+blockquote {
+  margin: 6px 0 16px;
+  font-size: 32px;
+  line-height: 1.2;
+}
+button {
+  min-height: 56px;
+  margin: 4px 8px 4px 0;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 14px;
+  background: #dcc3ff;
+  color: #2a1641;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+button.big {
+  width: 100%;
+  min-height: 84px;
+  font-size: 26px;
+}
+button.live {
+  background: #e5394f;
+  color: #fff;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button:focus-visible {
+  outline: 4px solid #ffc928;
+  outline-offset: 2px;
+}
+.says {
+  min-height: 1.45em;
+  margin: 10px 0 0;
+}
+pre {
+  margin: 0 0 10px;
+  font:
+    14px/1.5 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
