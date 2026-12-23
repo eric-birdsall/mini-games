@@ -4422,7 +4422,8 @@ function frame(now) {
     "sprinklers",
     state?.party?.kind === "sprinklers",
   );
-  world.render(state, view, dt, localDebug);
+  // A standalone game fills the screen, so nothing behind it needs drawing.
+  if (!standalone) world.render(state, view, dt, localDebug);
   // Watching a Breakout run, you hear it from the runner's ears.
   audio.movement(
     world.watch ? { ...state, me: world.watch } : state,

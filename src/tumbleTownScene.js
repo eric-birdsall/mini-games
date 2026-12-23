@@ -47,8 +47,137 @@ const HELICOPTER = 1;
 // tools always do), so a big crash can't slow the ride down.
 const BUSY = 260;
 const GRAVITY = 18;
+// Phones and tablets get the same towns with less to work out: fewer blocks
+// falling at once, one physics step a frame, simpler light and fewer shadow
+// redraws. (iPads call themselves Macs, but Macs have no touchscreen.)
+const isTouchDevice = () =>
+  matchMedia("(pointer: coarse)").matches ||
+  (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+// How sharp to draw, from best to fastest. It drops a step whenever frames
+// keep taking longer than SLOW_FRAME seconds.
+const SHARPNESS = [1.6, 1.25, 1, 0.8];
+const SLOW_FRAME = 0.024;
+
+// A toy block, 1 m each way, with its edges and corners cut off flat: about
+// 40 triangles, where a rounded box takes over 100.
+function bevelledBlock(cut = 0.07) {
+  const inner = 0.5 - cut,
+    spots = [],
+    at = (axis, side, a, b) => {
+      const p = [0, 0, 0];
+      p[axis] = side * 0.5;
+      p[(axis + 1) % 3] = a * inner;
+      p[(axis + 2) % 3] = b * inner;
+      return p;
+    },
+    // Every piece faces away from the middle, so put its corners in that order.
+    face = (...points) => {
+      const [a, b, c] = points.map((p) => new T.Vector3(...p)),
+        out = b.clone().sub(a).cross(c.clone().sub(a));
+      if (out.dot(a) < 0) points.reverse();
+      for (let i = 2; i < points.length; i++)
+        spots.push(...points[0], ...points[i - 1], ...points[i]);
+    };
+  for (let axis = 0; axis < 3; axis++)
+    for (const s of [-1, 1]) {
+      face(
+        at(axis, s, -1, -1),
+        at(axis, s, 1, -1),
+        at(axis, s, 1, 1),
+        at(axis, s, -1, 1),
+      );
+      // The edge between this side and the next one round.
+      for (const t of [-1, 1])
+        face(
+          at(axis, s, t, -1),
+          at(axis, s, t, 1),
+          at((axis + 1) % 3, t, 1, s),
+          at((axis + 1) % 3, t, -1, s),
+        );
+    }
+  for (const x of [-1, 1])
+    for (const y of [-1, 1])
+      for (const z of [-1, 1])
+        face(at(0, x, y, z), at(1, y, z, x), at(2, z, x, y));
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(spots, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+// A physics box. cannon-es looks for a gap between two boxes the way it would
+// for any two shapes, corner by corner; for boxes the same answer comes
+// straight from their sizes, several times faster.
+export function quickBox(x, y, z) {
+  const box = new C.Box(new C.Vec3(x, y, z)),
+    hull = box.convexPolyhedronRepresentation,
+    general = hull.findSeparatingAxis;
+  hull.half = [x, y, z];
+  hull.findSeparatingAxis = function (other, posA, turnA, posB, turnB, out) {
+    if (!other.half) return general.apply(this, arguments);
+    const a = axesOf(turnA, axesA),
+      b = axesOf(turnB, axesB),
+      ha = this.half,
+      hb = other.half,
+      dx = posB.x - posA.x,
+      dy = posB.y - posA.y,
+      dz = posB.z - posA.z;
+    let least = Infinity;
+    // Is there a gap along this direction? If not, note the shallowest overlap.
+    const apart = (x, y, z) => {
+      let room = -Math.abs(dx * x + dy * y + dz * z);
+      for (let i = 0; i < 3; i++) {
+        const j = i * 3;
+        room +=
+          ha[i] * Math.abs(a[j] * x + a[j + 1] * y + a[j + 2] * z) +
+          hb[i] * Math.abs(b[j] * x + b[j + 1] * y + b[j + 2] * z);
+      }
+      if (room < 0) return true;
+      if (room < least) {
+        least = room;
+        out.set(x, y, z);
+      }
+      return false;
+    };
+    for (let j = 0; j < 9; j += 3)
+      if (apart(a[j], a[j + 1], a[j + 2])) return false;
+    for (let j = 0; j < 9; j += 3)
+      if (apart(b[j], b[j + 1], b[j + 2])) return false;
+    for (let i = 0; i < 9; i += 3)
+      for (let j = 0; j < 9; j += 3) {
+        const x = a[i + 1] * b[j + 2] - a[i + 2] * b[j + 1],
+          y = a[i + 2] * b[j] - a[i] * b[j + 2],
+          z = a[i] * b[j + 1] - a[i + 1] * b[j],
+          size = Math.hypot(x, y, z);
+        if (size > 1e-6 && apart(x / size, y / size, z / size)) return false;
+      }
+    if (dx * out.x + dy * out.y + dz * out.z > 0) out.negate(out);
+    return true;
+  };
+  return box;
+}
+const axesA = new Float64Array(9),
+  axesB = new Float64Array(9);
+// Which way a turned box's three sides face.
+function axesOf({ x, y, z, w }, out) {
+  out[0] = 1 - 2 * (y * y + z * z);
+  out[1] = 2 * (x * y + w * z);
+  out[2] = 2 * (x * z - w * y);
+  out[3] = 2 * (x * y - w * z);
+  out[4] = 1 - 2 * (x * x + z * z);
+  out[5] = 2 * (y * z + w * x);
+  out[6] = 2 * (x * z + w * y);
+  out[7] = 2 * (y * z - w * x);
+  out[8] = 1 - 2 * (x * x + y * y);
+  return out;
+}
 
 export function createTumbleTownScene(canvas) {
+  const light = isTouchDevice(),
+    busy = light ? 110 : BUSY,
+    Paint = light ? T.MeshLambertMaterial : T.MeshStandardMaterial,
+    paint = ({ roughness, ...look }) =>
+      new Paint(light ? look : { roughness, ...look });
   const V = T.Vector3,
     S = new T.Scene(),
     cam = new T.PerspectiveCamera(62, 1, 0.1, 260);
@@ -65,8 +194,7 @@ export function createTumbleTownScene(canvas) {
     sphere = new T.SphereGeometry(1, 24, 16),
     mat = new Map();
   function toy(parent, g, color, x, y, z, w, h = w, d = w) {
-    if (!mat.has(color))
-      mat.set(color, new T.MeshStandardMaterial({ color, roughness: 0.65 }));
+    if (!mat.has(color)) mat.set(color, paint({ color, roughness: 0.65 }));
     let o = new T.Mesh(g, mat.get(color));
     parent.add(o);
     o.position.set(x, y, z);
@@ -75,19 +203,22 @@ export function createTumbleTownScene(canvas) {
     return o;
   }
   // With this many blocks, each gets a plain bevel.
-  const simple = new RoundedBoxGeometry(1, 1, 1, 1, 0.07);
-  const brick = new T.InstancedMesh(simple, new T.MeshStandardMaterial(), 4200);
+  const brick = new T.InstancedMesh(
+    bevelledBlock(),
+    paint({ roughness: 1 }),
+    4200,
+  );
   brick.castShadow = brick.receiveShadow = true;
   brick.frustumCulled = false;
   S.add(brick);
   const transform = new T.Object3D(),
-    unit = new C.Box(new C.Vec3(0.5, 0.5, 0.5)),
+    unit = quickBox(0.5, 0.5, 0.5),
     rubber = new C.Material(),
     plastic = new C.Material();
   function add(x, y, z, c, width = 1) {
     let b = new C.Body({
       mass: width,
-      shape: width === 1 ? unit : new C.Box(new C.Vec3(width / 2, 0.5, 0.5)),
+      shape: width === 1 ? unit : quickBox(width / 2, 0.5, 0.5),
       position: new C.Vec3(x, y + 0.5, z),
       material: plastic,
       sleepSpeedLimit: 0.38,
@@ -107,8 +238,8 @@ export function createTumbleTownScene(canvas) {
   const stripe = new T.CylinderGeometry(1.005, 1.005, 0.26, 32),
     cone = new T.ConeGeometry(1, 1, 12),
     shapes = {
-      block: rounded,
-      ball: new T.SphereGeometry(1, 14, 10),
+      block: bevelledBlock(0.088),
+      ball: new T.SphereGeometry(1, light ? 10 : 14, light ? 7 : 10),
       cone,
       ring: stripe,
       crystal: new T.ConeGeometry(0.6, 1.55, 5),
@@ -116,11 +247,7 @@ export function createTumbleTownScene(canvas) {
     },
     ornaments = {};
   for (const [name, geometry] of Object.entries(shapes)) {
-    const mesh = new T.InstancedMesh(
-      geometry,
-      new T.MeshStandardMaterial({ roughness: 0.65 }),
-      640,
-    );
+    const mesh = new T.InstancedMesh(geometry, paint({ roughness: 0.65 }), 640);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     mesh.count = 0;
@@ -159,7 +286,8 @@ export function createTumbleTownScene(canvas) {
     joined = new Set(),
     pending = [],
     changed = new Set(),
-    frameNo = 0;
+    frameNo = 0,
+    clock = 0; // seconds played
   const cellKey = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
   function eachCell(lo, hi, pad, fn) {
     const f = (v) => Math.max(-500, Math.min(500, Math.floor(v / CELL)));
@@ -191,7 +319,7 @@ export function createTumbleTownScene(canvas) {
     for (const k of b.cells) grid.get(k).delete(b);
     b.cells = [];
     b.sleepSpeedLimit = 0.7;
-    b.since = frameNo;
+    b.since = clock;
     moving.add(b);
   }
   function join(b) {
@@ -237,6 +365,7 @@ export function createTumbleTownScene(canvas) {
   }
   function stepNearby(dt) {
     frameNo++;
+    clock += dt;
     for (const run of pending.splice(0)) run();
     for (const b of moving) joinAround(b.aabb.lowerBound, b.aabb.upperBound, 1);
     for (const { body } of balls)
@@ -244,7 +373,10 @@ export function createTumbleTownScene(canvas) {
         body.updateAABB();
         joinAround(body.aabb.lowerBound, body.aabb.upperBound, 2.5);
       }
-    world.step(1 / 60, dt, 3);
+    // One step a frame on a tablet: catching up on missed ones is what makes
+    // a slow moment slower.
+    if (light) world.step(Math.max(1 / 120, Math.min(1 / 30, dt)));
+    else world.step(1 / 60, dt, 3);
     for (const b of joined) {
       const asleep = b.sleepState === C.Body.SLEEPING;
       if (moving.has(b)) {
@@ -256,7 +388,7 @@ export function createTumbleTownScene(canvas) {
         }
         // Blocks still jostling in a heap after a few seconds call it a day.
         const tired =
-          frameNo - b.since > 240 &&
+          clock - b.since > (light ? 2.5 : 4) &&
           b.velocity.lengthSquared() < 1.5 &&
           Math.abs(b.velocity.y) < 0.4;
         if (tired) b.sleep();
@@ -264,7 +396,7 @@ export function createTumbleTownScene(canvas) {
         else if (!b.dropped && b.position.distanceSquared(b.home) > 0.45 * 0.45)
           dropAbove(b);
       } else if (!asleep) {
-        if (moving.size > BUSY) {
+        if (moving.size > busy) {
           b.sleep();
           b.position.copy(b.home);
           b.quaternion.copy(b.homeTurn);
@@ -286,7 +418,7 @@ export function createTumbleTownScene(canvas) {
       gravity: new C.Vec3(0, -GRAVITY, 0),
       allowSleep: true,
     });
-    world.solver.iterations = 7;
+    world.solver.iterations = light ? 5 : 7;
     world.addEventListener("preStep", () => {
       for (const { body } of balls)
         if (body.floating) {
@@ -296,6 +428,7 @@ export function createTumbleTownScene(canvas) {
         }
     });
     world.broadphase = new C.SAPBroadphase(world);
+    world.broadphase.useBoundingBoxes = true;
     world.defaultContactMaterial.friction = 0.48;
     for (let m of [plastic, rubber])
       world.addContactMaterial(
@@ -304,7 +437,7 @@ export function createTumbleTownScene(canvas) {
     world.addBody(
       new C.Body({
         material: plastic,
-        shape: new C.Box(new C.Vec3(65, 0.25, 65)),
+        shape: quickBox(65, 0.25, 65),
         position: new C.Vec3(0, -0.25, 0),
       }),
     );
@@ -321,6 +454,8 @@ export function createTumbleTownScene(canvas) {
     blocks.forEach(settle);
     sync();
   }
+  let shadowsDue = false,
+    sinceShadows = 0;
   function sync() {
     // Only redraw the shadows and re-send the blocks when something moved.
     const moved = changed.size > 0;
@@ -329,7 +464,12 @@ export function createTumbleTownScene(canvas) {
       hammer ||
       balls.some((o) => o.body.sleepState !== C.Body.SLEEPING)
     )
+      shadowsDue = true;
+    if (shadowsDue && ++sinceShadows >= (light ? 3 : 1)) {
       r.shadowMap.needsUpdate = true;
+      shadowsDue = false;
+      sinceShadows = 0;
+    }
     for (const b of changed) {
       transform.position.copy(b.position);
       transform.quaternion.copy(b.quaternion);
@@ -382,9 +522,14 @@ export function createTumbleTownScene(canvas) {
     }
     return new V().copy(b.position).sub(p);
   }
+  // Is a block's middle within `r` of p (plus its own length), seen from above?
+  const beside = (p, b, r) =>
+    Math.abs(b.position.x - p.x) < r + b.width / 2 &&
+    Math.abs(b.position.z - p.z) < r + b.width / 2;
   function wake(p, r) {
+    if (light) r *= 0.75;
     for (let b of blocks) {
-      if (b.position.y <= p.y - 2) continue;
+      if (b.position.y <= p.y - 2 || !beside(p, b, r)) continue;
       const away = offsetFrom(p, b);
       if (Math.hypot(away.x, away.z) < r) rouse(b);
     }
@@ -504,7 +649,7 @@ export function createTumbleTownScene(canvas) {
             pending.push(() => {
               wake(at, 2.6);
               for (let q of blocks)
-                if (offsetFrom(at, q).length() < 3.1) {
+                if (beside(at, q, 3.1) && offsetFrom(at, q).length() < 3.1) {
                   rouse(q);
                   q.velocity.set(
                     dir.x * 9 + (q.position.x - at.x) * 3,
@@ -552,6 +697,7 @@ export function createTumbleTownScene(canvas) {
         wake(p, 4.3);
         tone(950, 340, 0.21);
         for (let b of blocks) {
+          if (!beside(p, b, 3.2)) continue;
           let v = offsetFrom(p, b);
           if (v.length() < 3.2) {
             rouse(b);
@@ -576,6 +722,7 @@ export function createTumbleTownScene(canvas) {
       wind.rotation.y += dt * 8;
       wind.scale.setScalar(0.65 * Math.min(1, t * 6, (3 - t) * 6));
       for (let b of blocks) {
+        if (!beside(p, b, 2.4)) continue;
         let { x, z } = offsetFrom(p, b),
           r = Math.hypot(x, z);
         if (
@@ -825,7 +972,19 @@ export function createTumbleTownScene(canvas) {
     }
   }
   const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  let sharpness = light ? 1 : 0,
+    pace = 0,
+    settling = 0;
+  r.setPixelRatio(Math.min(devicePixelRatio, SHARPNESS[sharpness]));
+  // Told how long each frame took, draw less sharply if it can't keep up.
+  function keepUp(dt) {
+    pace += (dt - pace) * 0.04;
+    settling += dt;
+    if (settling < 2 || pace < SLOW_FRAME || !SHARPNESS[sharpness + 1]) return;
+    settling = pace = 0;
+    r.setPixelRatio(Math.min(devicePixelRatio, SHARPNESS[++sharpness]));
+    resize();
+  }
   r.shadowMap.enabled = true;
   r.shadowMap.type = T.PCFShadowMap;
   const sun = new T.DirectionalLight(0xffeed2, 2.05);
@@ -840,7 +999,7 @@ export function createTumbleTownScene(canvas) {
   });
   r.shadowMap.autoUpdate = false;
   sun.shadow.normalBias = 0.03;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(light ? 1024 : 2048);
   sun.position.set(-36, 64, 36);
   const sky = new T.HemisphereLight(0xfffaff, 0xffecd1, 1.9);
   S.add(sun, sky);
@@ -860,7 +1019,7 @@ export function createTumbleTownScene(canvas) {
     S.add(land);
     const ground = new T.Mesh(
       new T.CircleGeometry(240, 48),
-      new T.MeshStandardMaterial({ color: groundColor, roughness: 0.9 }),
+      paint({ color: groundColor, roughness: 0.9 }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -927,18 +1086,15 @@ export function createTumbleTownScene(canvas) {
         if (clear) posts.push(p.clone());
       }
     }
-    const metal = new T.MeshStandardMaterial({
-        color: railColor,
-        roughness: 0.4,
-      }),
-      wood = new T.MeshStandardMaterial({ color: 0xfffdf4, roughness: 0.6 });
+    const metal = paint({ color: railColor, roughness: 0.4 }),
+      wood = paint({ color: 0xfffdf4, roughness: 0.6 });
     for (const points of rails) {
       const rail = new T.Mesh(
         new T.TubeGeometry(
           new T.CatmullRomCurve3(points, true),
-          n * 2,
+          light ? n : n * 2,
           0.09,
-          6,
+          light ? 4 : 6,
           true,
         ),
         metal,
@@ -1096,6 +1252,7 @@ export function createTumbleTownScene(canvas) {
     unlock,
     resize,
     step(dt) {
+      keepUp(dt);
       tick(Math.min(0.05, dt));
     },
     render() {
@@ -1109,10 +1266,6 @@ export function createTumbleTownScene(canvas) {
     set ride(u) {
       route.along = wrap(u);
       placeRider(1);
-    },
-    // How much the ride's view takes in from top to bottom, in radians.
-    get viewAngle() {
-      return T.MathUtils.degToRad(cam.fov);
     },
     // Look around from the ride: radians to the right and down.
     lookAround(right, down) {

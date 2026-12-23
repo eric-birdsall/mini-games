@@ -9,7 +9,7 @@ import "./tumbleTown.css";
 
 const TITLE = "Tumble Town";
 const HOW_TO =
-  "Ride a slow roller coaster through a toy-block world and knock it down! Pick a tool at the bottom: the baseball, the squeaky hammer or the mini tornado. It hits whatever is under the circle in the middle of the screen. Drag a finger or move the mouse to look around, and tap or click to use the tool. The helicopter button at the top swaps the coaster for a helicopter that flies itself around the town, and back again. Pick a place at the top: the ice kingdom, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD look around, Space uses the tool, 1, 2 and 3 pick a tool, 4, 5 and 6 pick a place, R builds it again, H swaps the coaster and the helicopter, and Esc pauses and frees the mouse. On Xbox, either stick looks around, A uses the tool, X switches tools, Y swaps the coaster and the helicopter, and the pause menu picks a place.";
+  "Ride a slow roller coaster through a toy-block world and knock it down! Pick a tool at the bottom: the baseball, the squeaky hammer or the mini tornado. On a touchscreen, tap anything to hit it. With a mouse, move to look around and click to hit whatever is under the circle in the middle of the screen. The helicopter button at the top swaps the coaster for a helicopter that flies itself around the town, and back again. Pick a place at the top: the ice kingdom, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD look around, Space uses the tool, 1, 2 and 3 pick a tool, 4, 5 and 6 pick a place, R builds it again, H swaps the coaster and the helicopter, and Esc pauses and frees the mouse. On Xbox, either stick looks around, A uses the tool, X switches tools, Y swaps the coaster and the helicopter, and the pause menu picks a place.";
 const ICONS = {
   "Ice kingdom":
     '<svg viewBox="0 0 64 64"><path fill="#4687db" d="M6 23H21V35H43V23H58V58H6Z"/><path fill="#77dafa" d="M22 17H42V55H22Z"/><path fill="#906def" d="M2 24L13 6 25 24M19 18L32 0 45 18M39 24L51 6 62 24"/><path fill="white" d="M26 58V47Q32 36 38 47V58M32 21L38 29 32 37 26 29"/></svg>',
@@ -47,7 +47,6 @@ const LOOK_KEYS = {
 };
 const LOOK_SPEED = 1.6; // radians per second (keys, stick, screen edges)
 const MOUSE_LOOK = 2.2; // radians for a mouse move the width of the screen
-const TAP_SLOP = 12; // a finger that moves less than this (px) is a tap
 const EDGE = 0.03; // resting the mouse this close to an edge keeps turning
 
 export function installTumbleTown() {
@@ -108,7 +107,8 @@ function open() {
   let frame;
   let previous = performance.now();
   const looking = new Set();
-  const fingers = new Map(); // fingers down, and if they've dragged
+  // The crosshair is for a mouse, keyboard or controller; fingers just tap.
+  let aiming = !matchMedia("(pointer: coarse)").matches;
   let mouse = null; // where a free mouse last was, while it's over the game
   let lockLost = 0; // when Escape last let go of the mouse
 
@@ -132,12 +132,10 @@ function open() {
   }
   const swapRide = () => {
     scene.setFlying(!scene.flying);
-    fingers.clear();
     showPicks();
   };
   const setPlace = (i) => {
     scene.setPlace(i);
-    fingers.clear();
     showPicks();
   };
   const setTool = (i) => {
@@ -145,8 +143,14 @@ function open() {
     showPicks();
   };
   // The crosshair is always in the middle: the view turns instead.
-  const showAim = () => (aimDot.hidden = state !== "playing");
+  const showAim = () => (aimDot.hidden = state !== "playing" || !aiming);
+  function takeAim() {
+    if (aiming) return;
+    aiming = true;
+    showAim();
+  }
   function useAtAim() {
+    takeAim();
     const box = canvas.getBoundingClientRect();
     scene.tap(box.left + box.width / 2, box.top + box.height / 2);
   }
@@ -218,7 +222,6 @@ function open() {
     if (state !== "playing") return;
     state = "paused";
     looking.clear();
-    fingers.clear();
     mouse = null;
     showAim();
     scene.hush();
@@ -293,6 +296,7 @@ function open() {
       event.preventDefault();
       event.stopPropagation();
       looking.add(event.code);
+      takeAim();
     } else if (event.code === "Space" || event.code === "Enter") {
       if (event.target.closest?.("button")) return;
       event.preventDefault();
@@ -319,6 +323,7 @@ function open() {
   // Moving the mouse looks around.
   dialog.addEventListener("pointermove", (event) => {
     if (state !== "playing" || event.pointerType !== "mouse") return;
+    takeAim();
     const scale = MOUSE_LOOK / canvas.clientWidth;
     if (locked()) {
       scene.lookAround(event.movementX * scale, event.movementY * scale);
@@ -345,40 +350,12 @@ function open() {
       useAtAim();
       return;
     }
-    // A finger might be about to drag, so a tap counts when it lifts.
-    fingers.set(event.pointerId, {
-      x: event.clientX,
-      y: event.clientY,
-      dragging: false,
-    });
-    try {
-      canvas.setPointerCapture(event.pointerId);
-    } catch {}
+    // A finger uses the tool right where it lands. (It doesn't turn the view.)
+    aiming = false;
+    showAim();
+    scene.unlock();
+    scene.tap(event.clientX, event.clientY);
   });
-  // Dragging a finger pulls the view along with it.
-  canvas.addEventListener("pointermove", (event) => {
-    const finger = fingers.get(event.pointerId);
-    if (!finger || state !== "playing") return;
-    const dx = event.clientX - finger.x;
-    const dy = event.clientY - finger.y;
-    if (!finger.dragging && Math.hypot(dx, dy) < TAP_SLOP) return;
-    finger.dragging = true;
-    finger.x = event.clientX;
-    finger.y = event.clientY;
-    const scale = scene.viewAngle / canvas.clientHeight;
-    scene.lookAround(-dx * scale, -dy * scale);
-  });
-  canvas.addEventListener("pointerup", (event) => {
-    const finger = fingers.get(event.pointerId);
-    fingers.delete(event.pointerId);
-    if (finger && !finger.dragging && state === "playing") {
-      scene.unlock();
-      useAtAim();
-    }
-  });
-  canvas.addEventListener("pointercancel", (event) =>
-    fingers.delete(event.pointerId),
-  );
 
   const onResize = () => scene.resize();
   window.addEventListener("resize", onResize);
