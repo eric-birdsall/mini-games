@@ -1,4 +1,5 @@
 import { applyUpdate, hardRefresh } from "./pwa.js";
+import { openRefreshGuard } from "./refreshGuard.js";
 import {
   DEFAULT_RELEASED,
   releasedGames,
@@ -296,9 +297,12 @@ $("#menu-grown-ups").addEventListener("click", () =>
   location.assign(`${import.meta.env.BASE_URL}play/?grown`),
 );
 $("#hard-refresh").addEventListener("click", (event) => {
-  event.currentTarget.disabled = true;
-  event.currentTarget.textContent = "REFRESHING…";
-  hardRefresh();
+  const button = event.currentTarget;
+  openRefreshGuard(() => {
+    button.disabled = true;
+    button.textContent = "REFRESHING…";
+    hardRefresh();
+  });
 });
 const updateRow = document.createElement("div");
 updateRow.className = "update-ready";
