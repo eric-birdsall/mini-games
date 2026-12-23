@@ -9,7 +9,7 @@ import "./tumbleTown.css";
 
 const TITLE = "Tumble Town";
 const HOW_TO =
-  "Knock down the toy-block buildings! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. Then tap or click a building to use it. In the ice kingdom the tool hits whatever is under the circle in the middle. Pick a place at the top: the ice kingdom, where you ride a slow roller coaster through the castle and move the mouse or drag a finger to look around, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD aim, Space uses the tool, R switches tools. On Xbox, either stick looks around on the ride and the left stick aims elsewhere, A uses the tool, X switches tools, and the pause menu picks a place.";
+  "Ride a slow roller coaster through a toy-block world and knock it down! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. It hits whatever is under the circle in the middle of the screen. Drag a finger or move the mouse to look around, and tap or click to use the tool. Pick a place at the top: the ice kingdom, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD look around, Space uses the tool, and 1, 2 and 3 pick a tool. On Xbox, either stick looks around, A uses the tool, X switches tools, and the pause menu picks a place.";
 const ICONS = {
   "Ice kingdom":
     '<svg viewBox="0 0 64 64"><path fill="#4687db" d="M6 23H21V35H43V23H58V58H6Z"/><path fill="#77dafa" d="M22 17H42V55H22Z"/><path fill="#906def" d="M2 24L13 6 25 24M19 18L32 0 45 18M39 24L51 6 62 24"/><path fill="white" d="M26 58V47Q32 36 38 47V58M32 21L38 29 32 37 26 29"/></svg>',
@@ -26,24 +26,19 @@ const ICONS = {
   "Build it again":
     '<svg viewBox="0 0 64 64"><path d="M13 22A22 22 0 1 1 11 40" fill="none" stroke="white" stroke-width="8" stroke-linecap="round"/><path d="M3 6L4 31 29 28" fill="white"/></svg>',
 };
-// Crosshair speed in screen heights per second (keyboard and controller).
-const AIM_SPEED = 0.75;
-const AIM_KEYS = {
+// Looking around: arrows, WASD (the left stick) or I J K L (the right stick).
+const LOOK_KEYS = {
   KeyW: [0, -1],
   ArrowUp: [0, -1],
+  KeyI: [0, -1],
   KeyS: [0, 1],
   ArrowDown: [0, 1],
+  KeyK: [0, 1],
   KeyA: [-1, 0],
   ArrowLeft: [-1, 0],
+  KeyJ: [-1, 0],
   KeyD: [1, 0],
   ArrowRight: [1, 0],
-};
-// Looking around on the ice kingdom's ride: I J K L or the right stick (the
-// aiming keys and left stick do the same there).
-const LOOK_KEYS = {
-  KeyI: [0, -1],
-  KeyK: [0, 1],
-  KeyJ: [-1, 0],
   KeyL: [1, 0],
 };
 const LOOK_SPEED = 1.6; // radians per second (keys, stick, screen edges)
@@ -63,8 +58,9 @@ export function installTumbleTown() {
   entry.onclick = () => open();
 }
 
-const iconButton = (label, attr, i, pressed) =>
-  `<button type="button" ${attr}="${i}" aria-label="${label}" title="${label}" aria-pressed="${pressed}">${ICONS[label]}</button>`;
+// `key` shows a keycap on the button: the number that picks it.
+const iconButton = (label, attr, i, pressed, key = "") =>
+  `<button type="button" ${attr}="${i}" aria-label="${label}" title="${label}" aria-pressed="${pressed}">${ICONS[label]}${key && `<kbd aria-hidden="true">${key}</kbd>`}</button>`;
 
 function open() {
   document.exitPointerLock?.();
@@ -72,14 +68,14 @@ function open() {
   dialog.className = "tumble-town";
   dialog.setAttribute("aria-label", TITLE);
   dialog.innerHTML = `
-    <canvas tabindex="-1" aria-label="Tap the buildings to play"></canvas>
+    <canvas tabindex="-1" aria-label="Drag to look around, tap to play"></canvas>
     <div class="tt-aim" data-aim hidden aria-hidden="true"></div>
     <button type="button" class="tt-pause" data-pause aria-label="Pause" title="Pause">Ⅱ</button>
     <section class="tt-places" aria-label="Choose a place">
       ${PLACES.map((p, i) => iconButton(p, "data-place", i, i === 0)).join("")}
     </section>
     <nav class="tt-tools" aria-label="Choose a tool">
-      ${TOOLS.map((t, i) => iconButton(t, "data-tool", i, i === 0)).join("")}
+      ${TOOLS.map((t, i) => iconButton(t, "data-tool", i, i === 0, i + 1)).join("")}
       <button type="button" class="tt-again" data-again aria-label="Build it again" title="Build it again">${ICONS["Build it again"]}</button>
     </nav>
     ${pauseScreen(TITLE, HOW_TO)}`;
@@ -102,11 +98,9 @@ function open() {
   let state = "playing"; // playing | paused
   let frame;
   let previous = performance.now();
-  const held = new Set();
   const looking = new Set();
-  const fingers = new Map(); // on the ride: fingers down, and if they've dragged
+  const fingers = new Map(); // fingers down, and if they've dragged
   let mouse = null; // where the mouse last was, while it's over the game
-  const aim = { x: 0.5, y: 0.45, shown: false };
 
   function showPicks() {
     for (const b of all("place"))
@@ -122,57 +116,25 @@ function open() {
   const setPlace = (i) => {
     scene.setPlace(i);
     fingers.clear();
-    aim.shown = false;
-    dialog.classList.toggle("tt-riding", scene.riding);
-    placeAim();
     showPicks();
   };
   const setTool = (i) => {
     scene.setTool(i);
     showPicks();
   };
-  // On the ride the crosshair stays in the middle and the view turns; in the
-  // other places the view stays put and the crosshair moves.
-  function placeAim() {
-    const { riding } = scene;
-    aimDot.hidden = !(riding || aim.shown) || state !== "playing";
-    aimDot.style.left = riding ? "50%" : `${aim.x * 100}%`;
-    aimDot.style.top = riding ? "50%" : `${aim.y * 100}%`;
-  }
+  // The crosshair is always in the middle: the view turns instead.
+  const showAim = () => (aimDot.hidden = state !== "playing");
   function useAtAim() {
     const box = canvas.getBoundingClientRect();
-    if (scene.riding) {
-      scene.tap(box.left + box.width / 2, box.top + box.height / 2);
-      return;
-    }
-    aim.shown = true;
-    placeAim();
-    scene.tap(box.left + aim.x * box.width, box.top + aim.y * box.height);
+    scene.tap(box.left + box.width / 2, box.top + box.height / 2);
   }
 
   function tick(now) {
     const dt = Math.min((now - previous) / 1000, 0.05);
     previous = now;
     if (state === "playing") {
-      let dx = 0;
-      let dy = 0;
-      for (const code of held) {
-        dx += AIM_KEYS[code][0];
-        dy += AIM_KEYS[code][1];
-      }
-      if ((dx || dy) && !scene.riding) {
-        const box = canvas.getBoundingClientRect();
-        const step = AIM_SPEED * dt;
-        aim.x = Math.min(
-          0.98,
-          Math.max(0.02, aim.x + (dx * step * box.height) / box.width),
-        );
-        aim.y = Math.min(0.95, Math.max(0.05, aim.y + dy * step));
-        aim.shown = true;
-        placeAim();
-      }
-      let lx = scene.riding ? dx : 0;
-      let ly = scene.riding ? dy : 0;
+      let lx = 0;
+      let ly = 0;
       for (const code of looking) {
         lx += LOOK_KEYS[code][0];
         ly += LOOK_KEYS[code][1];
@@ -199,16 +161,15 @@ function open() {
     state = "playing";
     previous = performance.now();
     setPauseScreen(dialog, false, canvas);
-    placeAim();
+    showAim();
   }
   function pause() {
     if (state !== "playing") return;
     state = "paused";
-    held.clear();
     looking.clear();
     fingers.clear();
     mouse = null;
-    placeAim();
+    showAim();
     setPauseScreen(dialog, true);
   }
 
@@ -233,13 +194,17 @@ function open() {
     else resume();
   });
 
+  // After a click on a button, hand the keyboard back to the game, so Space
+  // uses the tool instead of pressing that button again. (Keyboard presses
+  // have no `detail`, so tabbing through the buttons still works.)
+  dialog.addEventListener("click", (event) => {
+    if (state === "playing" && event.detail && event.target.closest("button"))
+      canvas.focus();
+  });
+
   dialog.addEventListener("keydown", (event) => {
     if (state !== "playing") return;
-    if (AIM_KEYS[event.code]) {
-      event.preventDefault();
-      event.stopPropagation();
-      held.add(event.code);
-    } else if (LOOK_KEYS[event.code]) {
+    if (LOOK_KEYS[event.code]) {
       event.preventDefault();
       event.stopPropagation();
       looking.add(event.code);
@@ -252,12 +217,11 @@ function open() {
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) setTool((scene.tool + 1) % TOOLS.length);
-    } else if (/^Digit[1-3]$/.test(event.code)) {
-      setTool(+event.code.slice(5) - 1);
+    } else if (/^(Digit|Numpad)[1-3]$/.test(event.code)) {
+      setTool(+event.code.slice(-1) - 1);
     }
   });
   dialog.addEventListener("keyup", (event) => {
-    held.delete(event.code);
     looking.delete(event.code);
   });
 
@@ -282,28 +246,20 @@ function open() {
 
   canvas.addEventListener("pointerdown", (event) => {
     if (state !== "playing" || event.button !== 0) return;
-    if (scene.riding) {
-      if (event.pointerType === "mouse") {
-        useAtAim();
-        return;
-      }
-      // A finger might be about to drag, so a tap counts when it lifts.
-      fingers.set(event.pointerId, {
-        x: event.clientX,
-        y: event.clientY,
-        dragging: false,
-      });
-      try {
-        canvas.setPointerCapture(event.pointerId);
-      } catch {}
+    if (event.pointerType === "mouse") {
+      useAtAim();
       return;
     }
-    if (!event.isPrimary) return;
-    aim.shown = false;
-    placeAim();
-    scene.tap(event.clientX, event.clientY);
+    // A finger might be about to drag, so a tap counts when it lifts.
+    fingers.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+      dragging: false,
+    });
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch {}
   });
-
   // Dragging a finger pulls the view along with it.
   canvas.addEventListener("pointermove", (event) => {
     const finger = fingers.get(event.pointerId);
@@ -346,8 +302,7 @@ function open() {
   );
 
   dialog.showModal();
-  dialog.classList.toggle("tt-riding", scene.riding);
-  placeAim();
+  showAim();
   scene.resize();
   canvas.focus({ preventScroll: true });
   frame = requestAnimationFrame(tick);

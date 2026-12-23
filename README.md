@@ -331,7 +331,7 @@ A game opens with its main button highlighted, not "Back to games". In Firefly R
 
 **Apple Catch and Pool Noodle Chop:** choose **2 players** to use two controllers, one per player (leftmost and rightmost stations). Apple Catch uses each stick / D-pad; Pool Noodle uses A / RT. Either controller can pause with B / Menu. Keyboard and split-screen touch remain available. A disconnected controller keeps its seat when it reconnects.
 
-**Tumble Town:** the left stick / D-pad moves a pink aiming ring; on the ice kingdom ride the ring stays in the middle and either stick looks around. A / RT uses the tool there and X / LT switches tools. The pause screen (B / Menu) picks a place and Restart builds it again.
+**Tumble Town:** either stick / D-pad looks around from the ride, and the crosshair stays in the middle. A / RT uses the tool there and X / LT switches tools. The pause screen (B / Menu) picks a place and Restart builds it again.
 
 **Kite Day:** choose **2 players** and each controller flies its own kite (stick steers, hold A / RT to reel, X / LT tugs; B / Menu pauses). On the keyboard player one uses A / D and Space, player two ← / → and ↑.
 
@@ -1000,12 +1000,18 @@ The kite, wind, ribbons, hazards and tangles are in `shared/kiteDay.js` (tested 
 
 Open **Game → Tumble Town** to knock down toy-block buildings. It's a sandbox for small kids with no score, no timer and no words to read: everything is a big picture button.
 
-- **Places** (top): an ice kingdom (a slow roller-coaster ride through a big castle, below), a candy village (three gingerbread houses, a striped candy tower, lollipop trees and a candy-cane fence) and a space port (a big rocket and two small ones on a launch pad, gantries, fuel tanks, a control room and crates). The candy village and space port are fixed views of 600–800 blocks each.
-- **Ice kingdom ride:** the camera rolls along a pink track by itself, about two and a half minutes a lap, round and round: in at the front gate, through the great hall and the keep, up once around the keep, down through a crystal tunnel, out of the east gate and back round to the front. It slows a little uphill, speeds up downhill and leans gently into bends (no leaning with the system's reduced-motion setting). Fallen blocks are swept off the track. "Build it again" keeps your place on the ride. A round crosshair stays in the middle of the screen, and a tap, click, Space or A uses the tool on whatever is under it. Look around freely by dragging a finger, with the mouse (rest it at a screen edge to keep turning), WASD, arrows, I J K L or either stick; the ride keeps rolling along the track whichever way you face. The castle has about 3,900 blocks; its layout and the track are in `src/iceCastle.js`, and `tests/iceCastle.test.js` checks that nothing floats or overlaps and that the ride never touches a wall. Only blocks next to something moving are in the physics world; the rest wait in a grid until something comes near.
-- **Tools** (bottom): the **bouncy ball** flies in from the camera and bursts the blocks around where it lands, the **squeaky hammer** swings sideways and knocks the blocks along, and the **mini tornado** spins and lifts the blocks around it for three seconds. Tap or click a building to use the tool there (on the ride, it goes where the crosshair is). The green button builds the place again.
-- **Keyboard:** arrows or WASD move the aiming ring (or look around on the ride), Space uses the tool, R or 1–3 switch tools.
+- **Places** (top), each a slow roller-coaster ride through a world of about 3,600–4,000 blocks:
+  - **Ice kingdom:** in at the castle's front gate, through the great hall and the keep, up once around the keep, down through a crystal tunnel and out of the east gate.
+  - **Candy village:** through the big gingerbread house, up around the striped candy tower, down past the birthday cake and through a candy-cane tunnel, with gingerbread houses and lollipop trees all round.
+  - **Space port:** through the hangar, up around the giant rocket, down through the scanner tunnel, past small rockets with gantries, fuel tanks, a control centre and crates.
+- **The ride:** the camera rolls along the track by itself, about two and a half minutes a lap, then circles outside the walls back to the front. It slows a little uphill, speeds up downhill and leans gently into bends (no leaning with the system's reduced-motion setting). Fallen blocks are swept off the track. "Build it again" keeps your place on the ride.
+- **Aiming:** a round crosshair stays in the middle of the screen, and a tap, click, Space or A uses the tool on whatever is under it. Look around freely by dragging a finger, with the mouse (rest it at a screen edge to keep turning), WASD, arrows, I J K L or either stick; the ride keeps rolling whichever way you face.
+- **Tools** (bottom, with their number keys shown on them): **1** the **bouncy ball** flies to the crosshair and bursts the blocks around where it lands, **2** the **squeaky hammer** swings sideways and knocks the blocks along, and **3** the **mini tornado** spins and lifts the blocks around it for three seconds. The number badges are hidden on phones and tablets. The green button builds the place again.
+- **Keyboard:** arrows or WASD look around, Space uses the tool, 1–3 pick a tool and R switches to the next.
 
-The blocks and tools are in `src/tumbleTownScene.js` (three.js and cannon-es; every block sleeps until something touches it) and the screen in `src/tumbleTown.js`. It came from Wreck and Relax's Kids Mode.
+Each place's blocks and track are in `src/iceCastle.js`, `src/candyVillage.js` and `src/spacePort.js` (shared helpers in `src/rideTrack.js`). `tests/tumblePlaces.test.js` checks that nothing floats or overlaps and that no ride touches a block or its own track. Only blocks next to something moving are in the physics world; the rest wait in a grid until something comes near.
+
+The ride, tools and physics are in `src/tumbleTownScene.js` (three.js and cannon-es) and the screen in `src/tumbleTown.js`. It came from Wreck and Relax's Kids Mode.
 
 ### Kubb · Viking Chess
 

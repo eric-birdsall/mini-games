@@ -1,7 +1,13 @@
 // The ice kingdom in Tumble Town: a big walled castle and the slow
 // roller-coaster track that winds through it. Plain data (no rendering or
-// physics) so tests/iceCastle.test.js can check that the ride stays clear.
-import { CatmullRomCurve3, Vector3 } from "three";
+// physics) so tests/tumblePlaces.test.js can check that the ride stays clear.
+import {
+  blockSet,
+  climb,
+  loopTrack,
+  smoothstep,
+  stretch,
+} from "./rideTrack.js";
 
 const ICE = [
   0x459ace, 0x77daff, 0xcdffff, 0x7d9bf6, 0xbbadff, 0x87eef6, 0xf4fdff,
@@ -10,19 +16,12 @@ const WHITE = 0xf4fdff;
 const DEEP = 0x459ace;
 const tint = (n) => ICE[((Math.floor(n) % 7) + 7) % 7];
 
-export const KEEP = { x: 0, z: -4 };
-// The rails sit this far below the rider's eyes.
-export const RAIL_DROP = 1.6;
+const KEEP = { x: 0, z: -4 };
+const crystal = (color) => ["crystal", color, 0, 1.2, 0, 1, 1, 1];
+const gem = (color) => ["gem", color, 0, 0.95, 0, 1, 1, 1];
 
-// Every block: x, z at its middle, y at its base, one high and one deep, and
-// `width` long. `turn` lays the long side along z. `top` is an ornament.
-export function iceCastleBlocks() {
-  const out = [];
-  const add = (x, y, z, color, width = 1, turn = false) => {
-    const block = { x, y, z, color, width, turn, top: null };
-    out.push(block);
-    return block;
-  };
+function blocks() {
+  const { blocks: out, add } = blockSet();
 
   // A hollow square tower, `half` blocks from its middle to its wall.
   function tower(cx, cz, half, height, shift) {
@@ -38,7 +37,7 @@ export function iceCastleBlocks() {
           if (!small && y === height - 1 && !corner && (dx + dz) % 2) continue;
           const b = add(cx + dx, y, cz + dz, tint(y + shift));
           if (y === height - 1 && corner)
-            b.top = { kind: "crystal", color: dx === dz ? 0xb6faff : 0x8fa7ff };
+            b.parts.push(crystal(dx === dz ? 0xb6faff : 0x8fa7ff));
         }
   }
 
@@ -97,7 +96,7 @@ export function iceCastleBlocks() {
     add(0, 6, z, tint(z + 1), 9);
     add(0, 7, z, tint(z + 3), 5);
     const ridge = add(0, 8, z, z % 2 ? WHITE : 0x77daff);
-    if (z % 3 === 0) ridge.top = { kind: "crystal", color: 0xb6faff };
+    if (z % 3 === 0) ridge.parts.push(crystal(0xb6faff));
   }
 
   // ---- The keep: the track goes in the front door, out of the back, then
@@ -128,7 +127,7 @@ export function iceCastleBlocks() {
       if (Math.abs(dx) === 4 || Math.abs(dz) === 4) {
         const b = add(kx + dx, 11, kz + dz, 0x87eef6);
         if (Math.abs(dx) === 4 && Math.abs(dz) === 4)
-          b.top = { kind: "gem", color: 0xbbadff };
+          b.parts.push(gem(0xbbadff));
       }
   for (let dx = -2; dx <= 2; dx++)
     for (let dz = -2; dz <= 2; dz++)
@@ -142,14 +141,14 @@ export function iceCastleBlocks() {
         for (let y = 17; y < 20; y++) add(kx + dx, y, kz + dz, tint(y + dx));
   for (let k = -1; k <= 1; k++) add(kx, 20, kz + k, WHITE, 3);
   add(kx, 21, kz, 0xbbadff);
-  add(kx, 22, kz, 0x77daff).top = { kind: "crystal", color: 0xb6faff };
+  add(kx, 22, kz, 0x77daff).parts.push(crystal(0xb6faff));
 
   // ---- The crystal tunnel at the bottom of the hill.
   for (let z = 6; z <= 12; z += 2) {
     for (const side of [-3, 3])
       for (let y = 0; y < 5; y++) add(17 + side, y, z, tint(y + z / 2));
     add(17, 5, z, WHITE, 7);
-    add(17, 6, z, tint(z), 3).top = { kind: "gem", color: 0xbbadff };
+    add(17, 6, z, tint(z), 3).parts.push(gem(0xbbadff));
   }
 
   // ---- Little ice houses.
@@ -171,7 +170,7 @@ export function iceCastleBlocks() {
     add(cx, 2, cz + 2, WHITE, 3);
     for (let k = -2; k <= 2; k++) add(cx, 4, cz + k, WHITE, 5);
     for (let k = -1; k <= 1; k++) add(cx, 5, cz + k, 0xcdffff, 3);
-    add(cx, 6, cz, 0x87eef6).top = { kind: "gem", color: 0xbbadff };
+    add(cx, 6, cz, 0x87eef6).parts.push(gem(0xbbadff));
   }
 
   // ---- Slim towers around the courtyards.
@@ -205,7 +204,7 @@ export function iceCastleBlocks() {
   ])
     for (let y = 0; y < 4; y++) {
       const b = add(x, y, z, tint(y + z));
-      if (y === 3) b.top = { kind: "gem", color: 0xbbadff };
+      if (y === 3) b.parts.push(gem(0xbbadff));
     }
   return out;
 }
@@ -224,16 +223,7 @@ function trackPoints() {
     [4.1, 2, -12.3],
   ];
   // Once around the keep, climbing.
-  const turns = 9;
-  for (let i = 0; i <= turns; i++) {
-    const a = -Math.PI / 4 + (i / turns) * Math.PI * 2;
-    const climb = i / turns;
-    points.push([
-      KEEP.x + Math.cos(a) * 10,
-      2.2 + 7.6 * climb,
-      KEEP.z + Math.sin(a) * 10,
-    ]);
-  }
+  points.push(...climb(KEEP.x, KEEP.z, 10, -Math.PI / 4, 1, 2.2, 9.8));
   points.push(
     [13, 8.6, -6],
     [16.4, 5.6, -0.5],
@@ -252,23 +242,38 @@ function trackPoints() {
   return points;
 }
 
-export function iceCastleTrack() {
-  const curve = new CatmullRomCurve3(
-    trackPoints().map((p) => new Vector3(...p)),
-    true,
-    "centripetal",
-  );
-  curve.arcLengthDivisions = 1200;
-  return curve;
-}
+// Outside the walls: look back at the castle, and go a bit faster.
+const outside = (along) => stretch(along, 0.74, 0.9, 0.06);
 
-// Straight-line distance from a point to the nearest part of a resting block.
-export function blockDistance(block, p) {
-  const hx = block.turn ? 0.5 : block.width / 2;
-  const hz = block.turn ? block.width / 2 : 0.5;
-  return Math.hypot(
-    Math.max(0, Math.abs(p.x - block.x) - hx),
-    Math.max(0, block.y - p.y, p.y - block.y - 1),
-    Math.max(0, Math.abs(p.z - block.z) - hz),
-  );
-}
+export const iceCastle = {
+  name: "Ice kingdom",
+  blocks,
+  track: () => loopTrack(trackPoints()),
+  start: 0.985,
+  // Things worth turning to look at: [x, y, z, how much (0 to 1)].
+  gaze: (eye, along) => [
+    [
+      KEEP.x,
+      eye.y + 0.5,
+      KEEP.z,
+      0.42 *
+        smoothstep(eye.y, 2.3, 4) *
+        (1 - smoothstep(Math.hypot(eye.x - KEEP.x, eye.z - KEEP.z), 10.5, 15)),
+    ],
+    [10, 5, 18, 0.62 * outside(along)],
+  ],
+  pace: (along) => 1 + 0.5 * outside(along),
+  look: {
+    // Sunlight, sky light and the light bouncing off the ground.
+    light: [0xffffff, 0xf2faff, 0xcfe6ff],
+    ground: 0xd8f5ff,
+    hills: [0xe9f8ff, 0xc3e6fb],
+    rails: 0xff6fae,
+    // A pine tree.
+    tree: () => [
+      ["cone", 0x5fb7a6, 1.6, 2.2, 2.6],
+      ["cone", 0x5fb7a6, 3.1, 1.65, 2.6],
+      ["cone", 0xf4fdff, 4.6, 1.1, 2.6],
+    ],
+  },
+};

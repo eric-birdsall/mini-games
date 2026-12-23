@@ -27,12 +27,6 @@
   height: 100%;
   outline: none;
   touch-action: none;
-  cursor: crosshair;
-}
-
-/* On the ride the crosshair does the aiming; the mouse is just a pointer. */
-.tumble-town.tt-riding canvas {
-  cursor: default;
 }
 
 .tumble-town .tt-places button,
@@ -138,6 +132,8 @@
 
 .tt-aim {
   position: absolute;
+  top: 50%;
+  left: 50%;
   width: 46px;
   height: 46px;
   margin: -23px 0 0 -23px;
@@ -174,6 +170,43 @@
 .tt-pause-places svg {
   width: 76%;
   height: auto;
+}
+
+/* Keycaps on the tools: press this number to pick it. */
+.tt-tools button[data-tool] {
+  position: relative;
+}
+
+.tt-tools kbd {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border: 2px solid #28577a;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 4px #28577a;
+  color: #184767;
+  font:
+    800 21px/1 system-ui,
+    sans-serif;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.tt-tools button[aria-pressed="true"] kbd {
+  background: #ffcb21;
+}
+
+/* No keyboard to press on a phone or tablet. */
+@media (hover: none) and (pointer: coarse) {
+  .tt-tools kbd {
+    display: none;
+  }
 }
 
 @media (max-width: 720px) {
