@@ -1,17 +1,38 @@
 // Tumble Town: knock down toy-block buildings with a bouncy ball, a squeaky
 // hammer or a mini tornado. Three places: an ice kingdom, a candy village and
 // a space port. Moved here from Wreck and Relax's Kids Mode.
+// The ice kingdom is a slow roller-coaster ride through a castle of about
+// 3,900 blocks (src/iceCastle.js); the other two are fixed views.
 import * as T from "three";
 import * as C from "cannon-es";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import {
+  KEEP,
+  RAIL_DROP,
+  iceCastleBlocks,
+  iceCastleTrack,
+} from "./iceCastle.js";
 
 export const PLACES = ["Ice kingdom", "Candy village", "Space port"];
 export const TOOLS = ["Bouncy ball", "Squeaky hammer", "Mini tornado"];
 
+// The ride: metres per second on the flat, how far ahead the rider can knock
+// things down, and where the ride begins (just outside the front gate).
+const RIDE_SPEED = 3;
+const REACH = 38;
+const RIDE_START = 0.985;
+// Past this many moving blocks, knock-on bumps stop waking more of them (the
+// tools always do), so a big crash can't slow the ride down.
+const BUSY = 260;
+const GRAVITY = 18;
+
 export function createTumbleTownScene(canvas) {
   const V = T.Vector3,
     S = new T.Scene(),
-    cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 150);
+    fixedCam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 150),
+    rideCam = new T.PerspectiveCamera(62, 1, 0.1, 260);
+  let cam = rideCam,
+    riding = true;
   let world,
     blocks,
     balls,
@@ -35,10 +56,12 @@ export function createTumbleTownScene(canvas) {
     o.castShadow = o.receiveShadow = true;
     return o;
   }
+  // The castle has five times the blocks, so each gets a plainer bevel.
+  const simple = new RoundedBoxGeometry(1, 1, 1, 1, 0.07);
   const brick = new T.InstancedMesh(
     rounded,
     new T.MeshStandardMaterial(),
-    1600,
+    4200,
   );
   brick.castShadow = brick.receiveShadow = true;
   brick.frustumCulled = false;
@@ -58,7 +81,9 @@ export function createTumbleTownScene(canvas) {
       angularDamping: 0.19,
     });
     b.width = width;
-    world.addBody(b);
+    b.index = blocks.length;
+    // On the ride a block only joins the physics world when it's needed.
+    if (!riding) world.addBody(b);
     b.sleep();
     brick.setColorAt(blocks.length, new T.Color(c));
     blocks.push(b);
@@ -79,98 +104,153 @@ export function createTumbleTownScene(canvas) {
     g.block = b;
     return g;
   }
-  // ---- Ice kingdom: a walled courtyard with six towers, a two-tier keep and two ice houses.
+  // ---- Ice kingdom: the castle the ride goes through.
   function iceKingdom() {
-    const white = 0xf4fdff;
-    const tower = (cx, cz, height, shift) => {
-      for (let y = 0; y < height; y++)
-        for (let dx of [-0.5, 0.5])
-          for (let dz of [-0.5, 0.5]) {
-            let b = add(cx + dx, y, cz + dz, ice[(y + shift) % 7]);
-            if (y === height - 1)
-              toy(
-                detail(b),
-                crystal,
-                dx === dz ? 0xb6faff : 0x8fa7ff,
-                0,
-                1.2,
-                0,
-                1,
-              );
-          }
-    };
-    for (let [cx, cz, h, k] of [
-      [-12.5, -7.5, 12, 2],
-      [12.5, -7.5, 12, 5],
-      [-12.5, 7.5, 10, 0],
-      [12.5, 7.5, 10, 3],
-      [-3.5, 8.5, 8, 1],
-      [3.5, 8.5, 8, 4],
-    ])
-      tower(cx, cz, h, k);
-    // Curtain walls with battlements and an arched gate.
-    for (let x = -13; x <= 13; x++)
-      for (let z = -8; z <= 8; z++) {
-        let rim = Math.abs(x) === 13 || Math.abs(z) === 8;
-        if (
-          !rim ||
-          (Math.abs(x) >= 12 && Math.abs(z) >= 7) ||
-          (z === 8 && Math.abs(x) >= 3 && Math.abs(x) <= 4)
-        )
-          continue;
-        for (let y = 0; y < 6; y++) {
-          if (z === 8 && Math.abs(x) <= 2 && y === 3) continue;
-          if (z === 8 && Math.abs(x) <= 1 && y < 3) continue;
-          if (y === 5 && (x + z) % 2) continue;
-          add(
-            x,
-            y,
-            z,
-            z === 8 && Math.abs(x) <= 2 && y > 3
-              ? white
-              : ice[(y + Math.floor((x + z + 20) / 3)) % 7],
-          );
-        }
-      }
-    add(0, 3, 8, white, 5);
-    // The keep: a hollow hall, a roof, an upper tower and a spire.
-    for (let dx = -2; dx <= 2; dx++)
-      for (let dz = -2; dz <= 2; dz++) {
-        if (Math.abs(dx) !== 2 && Math.abs(dz) !== 2) continue;
-        for (let y = 0; y < 7; y++) {
-          if (
-            (dz === 2 && !dx && y < 2) ||
-            (dz === 2 && Math.abs(dx) <= 1 && y === 2)
-          )
-            continue;
-          let window = dz === 2 && Math.abs(dx) === 1 && (y === 3 || y === 4);
-          add(dx, y, dz - 2, window ? 0x459ace : ice[(y + 3) % 7]);
-        }
-      }
-    add(0, 2, 0, white, 3);
-    for (let k = -2; k <= 2; k++) add(0, 7, k - 2, white, 5);
-    for (let dx = -1; dx <= 1; dx++)
-      for (let dz = -1; dz <= 1; dz++)
-        if (dx || dz)
-          for (let y = 8; y < 11; y++)
-            add(dx, y, dz - 2, ice[(y + dx + dz + 7) % 7]);
-    for (let k = -1; k <= 1; k++) add(0, 11, k - 2, white, 3);
-    for (let y = 12; y < 14; y++) {
-      let b = add(0, y, -2, y % 2 ? 0xbbadff : 0x77daff);
-      if (y === 13) toy(detail(b), crystal, 0xb6faff, 0, 1.4, 0, 1.3);
+    for (const { x, y, z, color, width, turn, top } of iceCastleBlocks()) {
+      const b = add(x, y, z, color, width);
+      if (turn) b.quaternion.setFromEuler(0, Math.PI / 2, 0);
+      b.updateAABB();
+      if (top)
+        toy(
+          detail(b),
+          top.kind === "gem" ? gem : crystal,
+          top.color,
+          0,
+          top.kind === "gem" ? 0.95 : 1.2,
+          0,
+          1,
+        );
     }
-    // Two little ice houses in the courtyard.
-    for (let cx of [-8, 8]) {
-      for (let dx = -1; dx <= 1; dx++)
-        for (let dz = -1; dz <= 1; dz++)
-          if (dx || dz)
-            for (let y = 0; y < 3; y++) {
-              if (dz === 1 && ((!dx && y < 2) || y === 2)) continue;
-              add(cx + dx, y, 1 + dz, ice[(y + dx + 5) % 7]);
-            }
-      add(cx, 2, 2, white, 3);
-      for (let k = -1; k <= 1; k++) add(cx, 3, 1 + k, white, 3);
-      toy(detail(add(cx, 4, 1, 0x87eef6)), gem, 0xbbadff, 0, 0.95, 0, 1.1);
+  }
+  // ---- Physics near the action only (ice kingdom).
+  // Blocks at rest live in a grid of 2 m cells, outside the physics world.
+  // Each frame the ones beside anything that moves join the world, and leave
+  // it again once everything around them is still.
+  const CELL = 2;
+  let grid = new Map(),
+    moving = new Set(),
+    joined = new Set(),
+    pending = [],
+    changed = new Set(),
+    frameNo = 0;
+  const cellKey = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
+  function eachCell(lo, hi, pad, fn) {
+    const f = (v) => Math.max(-500, Math.min(500, Math.floor(v / CELL)));
+    for (let x = f(lo.x - pad); x <= f(hi.x + pad); x++)
+      for (let y = f(lo.y - pad); y <= f(hi.y + pad); y++)
+        for (let z = f(lo.z - pad); z <= f(hi.z + pad); z++)
+          fn(cellKey(x, y, z));
+  }
+  function settle(b) {
+    b.cells = [];
+    b.updateAABB();
+    eachCell(b.aabb.lowerBound, b.aabb.upperBound, 0, (k) => {
+      let cell = grid.get(k);
+      if (!cell) grid.set(k, (cell = new Set()));
+      cell.add(b);
+      b.cells.push(k);
+    });
+    b.home = b.position.clone();
+    b.homeTurn = b.quaternion.clone();
+    const { lowerBound: l, upperBound: h } = b.aabb;
+    b.foot = [l.x, h.x, l.z, h.z];
+    b.dropped = false;
+    // A resting block only wakes for a proper bump, not a brush.
+    b.sleepSpeedLimit = 2;
+    moving.delete(b);
+    changed.add(b);
+  }
+  function unsettle(b) {
+    for (const k of b.cells) grid.get(k).delete(b);
+    b.cells = [];
+    b.sleepSpeedLimit = 0.7;
+    b.since = frameNo;
+    moving.add(b);
+  }
+  function join(b) {
+    b.near = frameNo;
+    if (joined.has(b)) return;
+    joined.add(b);
+    world.addBody(b);
+  }
+  // Wake a block, wherever it is.
+  function rouse(b) {
+    if (riding) {
+      join(b);
+      if (!moving.has(b)) unsettle(b);
+    }
+    b.wakeUp();
+  }
+  function joinAround(lo, hi, pad) {
+    eachCell(lo, hi, pad, (k) => {
+      const cell = grid.get(k);
+      if (cell) for (const b of cell) join(b);
+    });
+  }
+  // A block has left its place: whatever was standing on it falls too.
+  function dropAbove(b) {
+    b.dropped = b.fallen = true;
+    const { home } = b,
+      reach = b.width / 2,
+      lo = { x: home.x - reach, y: home.y + 1, z: home.z - reach },
+      hi = { x: home.x + reach, y: home.y + 1, z: home.z + reach },
+      above = new Set();
+    eachCell(lo, hi, 0, (k) => {
+      for (const q of grid.get(k) || []) above.add(q);
+    });
+    for (const q of above) {
+      const { lowerBound: l, upperBound: h } = q.aabb;
+      if (
+        Math.abs(q.position.y - home.y - 1) < 0.35 &&
+        l.x < b.foot[1] - 0.05 &&
+        h.x > b.foot[0] + 0.05 &&
+        l.z < b.foot[3] - 0.05 &&
+        h.z > b.foot[2] + 0.05
+      )
+        rouse(q);
+    }
+  }
+  function stepNearby(dt) {
+    frameNo++;
+    for (const run of pending.splice(0)) run();
+    for (const b of moving) joinAround(b.aabb.lowerBound, b.aabb.upperBound, 1);
+    for (const { body } of balls)
+      if (body.sleepState !== C.Body.SLEEPING) {
+        body.updateAABB();
+        joinAround(body.aabb.lowerBound, body.aabb.upperBound, 2.5);
+      }
+    world.step(1 / 60, dt, 3);
+    for (const b of joined) {
+      const asleep = b.sleepState === C.Body.SLEEPING;
+      if (moving.has(b)) {
+        changed.add(b);
+        // Squeezed through the floor: pop back up.
+        if (b.position.y < 0) {
+          b.position.y = 0.6;
+          b.velocity.set(0, 0, 0);
+        }
+        // Blocks still jostling in a heap after a few seconds call it a day.
+        const tired =
+          frameNo - b.since > 240 &&
+          b.velocity.lengthSquared() < 1.5 &&
+          Math.abs(b.velocity.y) < 0.4;
+        if (tired) b.sleep();
+        if (asleep || tired) settle(b);
+        else if (!b.dropped && b.position.distanceSquared(b.home) > 0.45 * 0.45)
+          dropAbove(b);
+      } else if (!asleep) {
+        if (moving.size > BUSY) {
+          b.sleep();
+          b.position.copy(b.home);
+          b.quaternion.copy(b.homeTurn);
+          continue;
+        }
+        unsettle(b);
+        changed.add(b);
+      } else if (frameNo - b.near > 40) {
+        joined.delete(b);
+        world.removeBody(b);
+      }
     }
   }
   // ---- Candy village: three gingerbread houses, a striped candy tower, lollipop trees and a candy-cane fence.
@@ -395,7 +475,10 @@ export function createTumbleTownScene(canvas) {
     if (flags) for (let o of [...flags, ...balls]) S.remove(o);
     mallet.visible = wind.visible = false;
     hammer = storm = null;
-    world = new C.World({ gravity: new C.Vec3(0, -18, 0), allowSleep: true });
+    world = new C.World({
+      gravity: new C.Vec3(0, -GRAVITY, 0),
+      allowSleep: true,
+    });
     world.solver.iterations = 7;
     world.broadphase = new C.SAPBroadphase(world);
     world.defaultContactMaterial.friction = 0.48;
@@ -413,27 +496,47 @@ export function createTumbleTownScene(canvas) {
     blocks = [];
     flags = [];
     balls = [];
+    grid = new Map();
+    moving = new Set();
+    joined = new Set();
+    pending = [];
+    changed = new Set();
+    brick.geometry = riding ? simple : rounded;
     if (sceneId === 1) candyVillage();
     else if (sceneId === 2) spacePort();
     else iceKingdom();
     brick.count = blocks.length;
     brick.instanceColor.needsUpdate = true;
+    if (riding) blocks.forEach(settle);
     sync();
   }
   function sync() {
-    blocks.forEach((b, i) => {
+    // Only redraw the shadows and re-send the blocks when something moved.
+    const moved = !riding || changed.size > 0;
+    r.shadowMap.autoUpdate = !riding;
+    if (
+      moved ||
+      hammer ||
+      balls.some((o) => o.body.sleepState !== C.Body.SLEEPING)
+    )
+      r.shadowMap.needsUpdate = true;
+    for (const b of riding ? changed : blocks) {
       transform.position.copy(b.position);
       transform.quaternion.copy(b.quaternion);
       transform.scale.set(b.width, 0.999, 0.999);
       transform.updateMatrix();
-      brick.setMatrixAt(i, transform.matrix);
-    });
-    brick.instanceMatrix.needsUpdate = true;
-    brick.boundingSphere = null;
+      brick.setMatrixAt(b.index, transform.matrix);
+    }
+    if (moved) {
+      brick.instanceMatrix.needsUpdate = true;
+      brick.boundingSphere = null;
+    }
     for (let o of flags) {
+      if (riding && !changed.has(o.block)) continue;
       o.position.copy(o.block.position);
       o.quaternion.copy(o.block.quaternion);
     }
+    changed.clear();
     for (let o of balls) {
       o.position.copy(o.body.position);
       o.quaternion.copy(o.body.quaternion);
@@ -445,12 +548,12 @@ export function createTumbleTownScene(canvas) {
         Math.hypot(b.position.x - p.x, b.position.z - p.z) < r &&
         b.position.y > p.y - 2
       )
-        b.wakeUp();
+        rouse(b);
   }
   const mallet = new T.Group(),
     wind = new T.Group();
   S.add(mallet, wind);
-  mallet.scale.setScalar(1.3);
+  mallet.rotation.order = "YXZ";
   toy(mallet, rounded, 0x8548cf, 0, 1.2, 0, 0.52, 3, 0.52);
   toy(mallet, rounded, 0xffb622, 0, 0, 0, 3, 1.45, 1.55);
   for (let x of [-1.3, 1.3])
@@ -470,33 +573,53 @@ export function createTumbleTownScene(canvas) {
   }
   function use(p, dir) {
     if (tool === 0) {
-      let start = p.clone().addScaledVector(dir, -8);
-      let o = toy(S, sphere, 0xff3744, ...start.toArray(), 1.15);
+      // On the ride the ball is thrown from the rider's lap, with enough arc to
+      // land where they tapped.
+      const size = riding ? 0.7 : 1.15;
+      let start = riding
+        ? cam.position.clone().addScaledVector(dir, 1.6)
+        : p.clone().addScaledVector(dir, -8);
+      if (riding) start.y -= 0.5;
+      let o = toy(S, sphere, 0xff3744, ...start.toArray(), size);
       toy(o, stripe, 0xfff7cf, 0, 0, 0, 1);
       let b = (o.body = new C.Body({
         mass: 11,
-        shape: new C.Sphere(1.15),
+        shape: new C.Sphere(size),
         position: new C.Vec3(...start.toArray()),
         material: rubber,
       }));
-      b.velocity.set(dir.x * 25, dir.y * 25 + 2.9, dir.z * 25);
+      if (riding) {
+        const go = p.clone().sub(start),
+          time = Math.max(0.08, go.length() / 32);
+        b.velocity.set(
+          go.x / time,
+          go.y / time + (GRAVITY * time) / 2,
+          go.z / time,
+        );
+      } else b.velocity.set(dir.x * 25, dir.y * 25 + 2.9, dir.z * 25);
       b.angularVelocity.set(4, 2, 0);
       world.addBody(b);
       b.addEventListener("collide", (e) => {
         if (Math.abs(e.contact.getImpactVelocityAlongNormal()) > 3) {
-          wake(b.position, 2.6);
-          if (!o.burst && e.body !== world.bodies[0]) {
-            o.burst = true;
-            for (let q of blocks)
-              if (q.position.distanceTo(b.position) < 3.1) {
-                q.wakeUp();
-                q.velocity.set(
-                  dir.x * 9 + (q.position.x - b.position.x) * 3,
-                  5,
-                  dir.z * 7,
-                );
-              }
-          }
+          const at = b.position.clone(),
+            burst = !o.burst && e.body !== world.bodies[0];
+          if (burst) o.burst = true;
+          const crash = () => {
+            if (burst || !riding) wake(at, 2.6);
+            if (burst)
+              for (let q of blocks)
+                if (q.position.distanceTo(at) < 3.1) {
+                  rouse(q);
+                  q.velocity.set(
+                    dir.x * 9 + (q.position.x - at.x) * 3,
+                    5,
+                    dir.z * (riding ? 9 : 7),
+                  );
+                }
+          };
+          // Bodies can't join the world in the middle of a physics step.
+          if (riding) pending.push(crash);
+          else crash();
           tone(280, 115, 0.19);
         }
       });
@@ -508,9 +631,24 @@ export function createTumbleTownScene(canvas) {
       }
       tone(320, 760, 0.15);
     } else if (tool === 1) {
-      hammer = { p, t: 0 };
+      hammer = { p, t: 0, dir };
+      if (riding) {
+        mallet.rotation.y = rideYaw();
+        mallet.scale.setScalar(
+          Math.min(1.3, p.distanceTo(cam.position) * 0.13),
+        );
+      } else {
+        mallet.rotation.y = 0;
+        mallet.scale.setScalar(1.3);
+      }
       mallet.visible = true;
     } else {
+      if (riding) {
+        // Keep the tornado in front of the rider, not around them.
+        const flat = new V(dir.x, 0, dir.z).normalize(),
+          gap = Math.hypot(p.x - cam.position.x, p.z - cam.position.z);
+        if (gap < 9) p = p.clone().addScaledVector(flat, 9 - gap);
+      }
       storm = { p, t: 0 };
       wind.visible = true;
       wind.position.copy(p);
@@ -532,11 +670,11 @@ export function createTumbleTownScene(canvas) {
         for (let b of blocks) {
           let v = new V().copy(b.position).sub(p);
           if (v.length() < 3.2) {
-            b.wakeUp();
+            rouse(b);
             b.velocity.set(
-              v.x * 5 + Math.random() - 0.5,
+              v.x * 5 + Math.random() - 0.5 + (riding ? hammer.dir.x * 5 : 0),
               v.y < -0.55 ? -5 : 5,
-              v.z * 5 - 5,
+              v.z * 5 + (riding ? hammer.dir.z * 5 : -5),
             );
             b.angularVelocity.set(2, 3, 4);
           }
@@ -561,7 +699,7 @@ export function createTumbleTownScene(canvas) {
           b.position.y < wind.position.y + 8 &&
           b.position.y > wind.position.y - 2
         ) {
-          b.wakeUp();
+          rouse(b);
           let a = Math.min(1, dt * 5);
           b.velocity.x += (z * 3 - x - b.velocity.x) * a;
           b.velocity.z += (-x * 3 - z - b.velocity.z) * a;
@@ -574,8 +712,110 @@ export function createTumbleTownScene(canvas) {
         wind.visible = false;
       }
     }
-    world.step(1 / 60, dt, 3);
+    if (riding) {
+      ride(dt);
+      stepNearby(dt);
+    } else world.step(1 / 60, dt, 3);
     sync();
+  }
+  // ---- The ride: the camera rolls along the track like a slow coaster.
+  const track = iceCastleTrack(),
+    trackLength = track.getLength(),
+    calm = matchMedia("(prefers-reduced-motion: reduce)").matches,
+    eye = new V(),
+    look = new V(),
+    ahead = new V(),
+    side = new V(),
+    level = new T.Matrix4(),
+    UP = new V(0, 1, 0);
+  let along = RIDE_START,
+    speed = RIDE_SPEED,
+    bank = 0;
+  const wrap = (u) => ((u % 1) + 1) % 1;
+  const rideYaw = () =>
+    Math.atan2(cam.position.x - look.x, cam.position.z - look.z);
+  // 1 on the stretch of track outside the walls, 0 inside.
+  const outside = () =>
+    T.MathUtils.smoothstep(along, 0.68, 0.74) *
+    (1 - T.MathUtils.smoothstep(along, 0.9, 0.96));
+  function placeRider(dt) {
+    track.getPointAt(along, eye);
+    // Look a little way down the track, averaged so bends come in softly.
+    look.set(0, 0, 0);
+    for (const metres of [4, 7, 10])
+      look.add(track.getPointAt(wrap(along + metres / trackLength), ahead));
+    look.divideScalar(3).sub(eye).normalize();
+    // Lean into bends.
+    track.getTangentAt(along, side);
+    const bend = side.x * look.z - side.z * look.x;
+    bank += ((calm ? 0 : -bend * 0.3) - bank) * Math.min(1, dt * 2);
+    // While climbing around the keep, turn to admire it.
+    const out = Math.hypot(eye.x - KEEP.x, eye.z - KEEP.z);
+    const admire =
+      0.42 *
+      T.MathUtils.smoothstep(eye.y, 2.3, 4) *
+      (1 - T.MathUtils.smoothstep(out, 10.5, 15));
+    side.set(KEEP.x - eye.x, 0.5, KEEP.z - eye.z).normalize();
+    look.lerp(side, admire).normalize();
+    // Outside the walls, look back at the castle so there's always something
+    // to knock down.
+    side.set(10 - eye.x, 5 - eye.y, 18 - eye.z).normalize();
+    look
+      .lerp(side, 0.62 * outside())
+      .normalize()
+      .add(eye);
+    rideCam.position.copy(eye);
+    level.lookAt(eye, look, UP);
+    rideCam.quaternion.setFromRotationMatrix(level);
+    rideCam.rotateZ(bank);
+    rideCam.updateMatrixWorld();
+  }
+  function ride(dt) {
+    // A touch slower uphill and a touch faster downhill.
+    track.getTangentAt(along, side);
+    const target =
+      RIDE_SPEED *
+      (1 - side.y * (side.y > 0 ? 1.2 : 0.9)) *
+      (1 + 0.5 * outside());
+    speed += (target - speed) * Math.min(1, dt * 0.8);
+    along = wrap(along + (speed * dt) / trackLength);
+    placeRider(dt);
+    // Sweep fallen blocks off the track, a little ahead of the rider, so none
+    // ends up in their face. Blocks still in place are never that close.
+    for (const b of blocks) {
+      if (b.position.distanceSquared(eye) > 25) continue;
+      const clear = b.fallen ? 2.1 : 1.3,
+        ahead = b.fallen ? 1.2 : 0;
+      track.getTangentAt(along, side);
+      const near = b.pointToLocalFrame(
+        new C.Vec3(eye.x + side.x * ahead, eye.y - 0.3, eye.z + side.z * ahead),
+      );
+      const half = b.width / 2;
+      near.x -= Math.max(-half, Math.min(half, near.x));
+      near.y -= Math.max(-0.5, Math.min(0.5, near.y));
+      near.z -= Math.max(-0.5, Math.min(0.5, near.z));
+      const gap = near.length();
+      if (gap > clear) continue;
+      rouse(b);
+      // Out to whichever side of the track it's already on.
+      const right =
+          -side.z * (b.position.x - eye.x) + side.x * (b.position.z - eye.z),
+        way = right < 0 ? -1 : 1,
+        sx = -side.z * way,
+        sz = side.x * way;
+      b.velocity.set(sx * 7, 2, sz * 7);
+      if (gap < 1) {
+        b.position.x += sx * (1 - gap);
+        b.position.z += sz * (1 - gap);
+      }
+    }
+    // Balls left far behind go away.
+    balls = balls.filter((o) => {
+      if (o.body.position.distanceTo(eye) < 70) return true;
+      world.removeBody(o.body);
+      S.remove(o);
+      return false;
+    });
   }
   const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   r.setPixelRatio(Math.min(devicePixelRatio, 1.6));
@@ -593,12 +833,16 @@ export function createTumbleTownScene(canvas) {
   sun.shadow.normalBias = 0.03;
   sun.shadow.mapSize.set(2048, 2048);
   sun.position.set(-18, 32, 18);
-  S.add(sun, new T.HemisphereLight(0xfffaff, 0xffecd1, 1.9));
-  const meadow = toy(S, rounded, 0x8ccc57, 0, -0.22, 4, 130, 0.42, 60);
+  const sky = new T.HemisphereLight(0xfffaff, 0xffecd1, 1.9);
+  S.add(sun, sky);
+  const fields = new T.Group(),
+    snowland = new T.Group();
+  S.add(fields, snowland);
+  const meadow = toy(fields, rounded, 0x8ccc57, 0, -0.22, 4, 130, 0.42, 60);
   meadow.castShadow = false;
   for (let i = -7; i <= 7; i++) {
     toy(
-      S,
+      fields,
       sphere,
       i % 2 ? 0x63b97a : 0x7acc81,
       i * 8,
@@ -610,7 +854,7 @@ export function createTumbleTownScene(canvas) {
     );
     for (let j = -1; j <= 1; j++)
       toy(
-        S,
+        fields,
         sphere,
         0xfffcf4,
         i * 11 + j * 1.8,
@@ -621,14 +865,14 @@ export function createTumbleTownScene(canvas) {
         1.4,
       ).castShadow = false;
   }
-  toy(S, sphere, 0xffda4f, -17, 9, -28, 2).castShadow = false;
+  toy(fields, sphere, 0xffda4f, -17, 9, -28, 2).castShadow = false;
   for (let i = 0; i < 140; i++) {
     let a = i * 2.4,
       x = Math.sin(a) * (19 + (i % 9)),
       z = Math.cos(a) * 14 + 4;
     if (Math.abs(x) < 17 && z < 11) continue;
     toy(
-      S,
+      fields,
       sphere,
       i % 3 ? 0xfff7df : 0xffcb29,
       x,
@@ -639,21 +883,146 @@ export function createTumbleTownScene(canvas) {
       0.2,
     ).castShadow = false;
   }
-  cam.position.set(9, 18, 40);
-  cam.lookAt(0, 5, 0);
+  buildSnowland();
+  function buildSnowland() {
+    const ground = new T.Mesh(
+      new T.CircleGeometry(240, 48),
+      new T.MeshStandardMaterial({ color: 0xd8f5ff, roughness: 0.9 }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    snowland.add(ground);
+    // Snowy hills and pine trees all the way round.
+    const cone = new T.ConeGeometry(1, 1, 8);
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2,
+        far = 92 + (i % 3) * 9;
+      toy(
+        snowland,
+        sphere,
+        i % 2 ? 0xc3e6fb : 0xe9f8ff,
+        Math.sin(a) * far,
+        -3,
+        Math.cos(a) * far + 6,
+        17,
+        12 + (i % 4) * 3,
+        17,
+      );
+    }
+    for (let i = 0; i < 44; i++) {
+      const a = i * 2.4,
+        far = 50 + ((i * 7) % 24),
+        x = Math.sin(a) * far,
+        z = Math.cos(a) * far + 10,
+        size = 1 + (i % 3) * 0.3;
+      if (Math.abs(x) < 40 && z > -30 && z < 56) continue;
+      for (let k = 0; k < 3; k++)
+        toy(
+          snowland,
+          cone,
+          k === 2 ? 0xf4fdff : 0x5fb7a6,
+          x,
+          (1.6 + k * 1.5) * size,
+          z,
+          (2.2 - k * 0.55) * size,
+          2.6 * size,
+        );
+    }
+    // The coaster track: two rails, a tie every metre or so, and posts down
+    // to the snow wherever nothing is in the way.
+    const n = 702, // a multiple of 3, so the ties meet evenly
+      rails = [[], []],
+      ties = [],
+      posts = [],
+      p = new V(),
+      t = new V(),
+      across = new V(),
+      castle = iceCastleBlocks(),
+      line = Array.from({ length: n }, (_, i) => track.getPointAt(i / n));
+    for (let i = 0; i < n; i++) {
+      p.copy(line[i]);
+      p.y -= RAIL_DROP;
+      track.getTangentAt(i / n, t);
+      across.set(-t.z, 0, t.x).normalize();
+      rails[0].push(p.clone().addScaledVector(across, 0.55));
+      rails[1].push(p.clone().addScaledVector(across, -0.55));
+      if (i % 3 === 0) ties.push([p.clone(), Math.atan2(t.x, t.z)]);
+      if (i % 12 === 0 && p.y > 1.2) {
+        const clear =
+          !castle.some(
+            (b) =>
+              b.y < p.y &&
+              Math.abs(b.x - p.x) < b.width / 2 + 0.8 &&
+              Math.abs(b.z - p.z) < b.width / 2 + 0.8,
+          ) &&
+          !line.some(
+            (q) => q.y < p.y && Math.hypot(q.x - p.x, q.z - p.z) < 1.8,
+          );
+        if (clear) posts.push(p.clone());
+      }
+    }
+    const metal = new T.MeshStandardMaterial({
+        color: 0xff6fae,
+        roughness: 0.4,
+      }),
+      wood = new T.MeshStandardMaterial({ color: 0xfffdf4, roughness: 0.6 });
+    for (const points of rails) {
+      const rail = new T.Mesh(
+        new T.TubeGeometry(
+          new T.CatmullRomCurve3(points, true),
+          n * 2,
+          0.09,
+          6,
+          true,
+        ),
+        metal,
+      );
+      rail.castShadow = rail.receiveShadow = true;
+      snowland.add(rail);
+    }
+    const box = new T.BoxGeometry(1, 1, 1),
+      sleepers = new T.InstancedMesh(box, wood, ties.length),
+      legs = new T.InstancedMesh(box, metal, posts.length),
+      o = new T.Object3D();
+    ties.forEach(([at, yaw], i) => {
+      o.position.copy(at);
+      o.position.y -= 0.12;
+      o.rotation.set(0, yaw, 0);
+      o.scale.set(1.5, 0.1, 0.26);
+      o.updateMatrix();
+      sleepers.setMatrixAt(i, o.matrix);
+    });
+    o.rotation.set(0, 0, 0);
+    posts.forEach((at, i) => {
+      const tall = at.y - 0.15;
+      o.position.set(at.x, tall / 2, at.z);
+      o.scale.set(0.26, tall, 0.26);
+      o.updateMatrix();
+      legs.setMatrixAt(i, o.matrix);
+    });
+    for (const m of [sleepers, legs]) {
+      m.castShadow = m.receiveShadow = true;
+      snowland.add(m);
+    }
+  }
+  fixedCam.position.set(9, 18, 40);
+  fixedCam.lookAt(0, 5, 0);
   function resize() {
     const w = Math.max(1, canvas.clientWidth),
       h0 = Math.max(1, canvas.clientHeight),
       aspect = w / h0,
       h = Math.max(30, 40 / aspect);
-    Object.assign(cam, {
+    Object.assign(fixedCam, {
       left: (-h * aspect) / 2,
       right: (h * aspect) / 2,
       top: h / 2,
       bottom: -h / 2,
     });
-    cam.updateProjectionMatrix();
-    cam.updateMatrixWorld();
+    fixedCam.updateProjectionMatrix();
+    fixedCam.updateMatrixWorld();
+    rideCam.aspect = aspect;
+    rideCam.fov = aspect > 1 ? 62 : 76;
+    rideCam.updateProjectionMatrix();
     r.setSize(w, h0, false);
   }
   let audio,
@@ -685,7 +1054,33 @@ export function createTumbleTownScene(canvas) {
     } catch {}
   }
   function theme() {
+    riding = sceneId === 0;
+    cam = riding ? rideCam : fixedCam;
+    fields.visible = !riding;
+    snowland.visible = riding;
+    S.fog = riding ? new T.Fog(0xe4fcff, 45, 135) : null;
     meadow.material.color.set([0xd8f5ff, 0x8ccc57, 0x96b4d2][sceneId]);
+    // Cooler light on the ice.
+    sun.color.set(riding ? 0xffffff : 0xffeed2);
+    sky.color.set(riding ? 0xf2faff : 0xfffaff);
+    sky.groundColor.set(riding ? 0xcfe6ff : 0xffecd1);
+    // The castle's shadows cover the whole grounds; the others stay close in.
+    const half = riding ? 48 : 27;
+    Object.assign(sun.shadow.camera, {
+      left: -half,
+      right: half,
+      top: half,
+      bottom: -half,
+      far: riding ? 170 : 120,
+    });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.position.set(-18, 32, 18).multiplyScalar(riding ? 2 : 1);
+    if (riding) {
+      along = RIDE_START;
+      speed = RIDE_SPEED;
+      bank = 0;
+      placeRider(0);
+    }
   }
   const ray = new T.Raycaster(),
     floor = new T.Plane(new V(0, 1, 0), 0);
@@ -702,7 +1097,11 @@ export function createTumbleTownScene(canvas) {
     );
     let hit = ray.intersectObject(brick, false)[0];
     let p = hit?.point || ray.ray.intersectPlane(floor, new V());
-    if (!hit && (!p || Math.abs(p.x) > 17 || Math.abs(p.z) > 11))
+    if (riding) {
+      // Far-off taps still throw that way, as far as the rider can reach.
+      if (!p || p.distanceTo(cam.position) > REACH)
+        p = ray.ray.at(REACH, new V());
+    } else if (!hit && (!p || Math.abs(p.x) > 17 || Math.abs(p.z) > 11))
       p = ray.ray
         .intersectPlane(new T.Plane(new V(0, 0, 1), 0), new V())
         .clamp(new V(-14, 0, 0), new V(14, 14, 0));
@@ -721,11 +1120,25 @@ export function createTumbleTownScene(canvas) {
     render() {
       r.render(S, cam);
     },
+    // For testing: where the ride is (0 to 1), and how much is simulated.
+    get ride() {
+      return { along, speed, inWorld: joined.size, moving: moving.size };
+    },
+    set ride(u) {
+      along = wrap(u);
+      placeRider(1);
+    },
     get place() {
       return sceneId;
     },
     get tool() {
       return tool;
+    },
+    get camera() {
+      return cam;
+    },
+    get renderer() {
+      return r;
     },
     get blocks() {
       return blocks;

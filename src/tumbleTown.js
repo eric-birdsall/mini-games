@@ -9,7 +9,7 @@ import "./tumbleTown.css";
 
 const TITLE = "Tumble Town";
 const HOW_TO =
-  "Knock down the toy-block buildings! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. Then tap or click a building to use it. Pick a place at the top: the ice kingdom, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD move the aim, Space uses the tool, R switches tools. On Xbox, the left stick aims, A uses the tool, X switches tools, and the pause menu picks a place.";
+  "Knock down the toy-block buildings! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. Then tap or click a building to use it. Pick a place at the top: the ice kingdom, where you ride a slow roller coaster through the castle, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD move the aim, Space uses the tool, R switches tools. On Xbox, the left stick aims, A uses the tool, X switches tools, and the pause menu picks a place.";
 const ICONS = {
   "Ice kingdom":
     '<svg viewBox="0 0 64 64"><path fill="#4687db" d="M6 23H21V35H43V23H58V58H6Z"/><path fill="#77dafa" d="M22 17H42V55H22Z"/><path fill="#906def" d="M2 24L13 6 25 24M19 18L32 0 45 18M39 24L51 6 62 24"/><path fill="white" d="M26 58V47Q32 36 38 47V58M32 21L38 29 32 37 26 29"/></svg>',
