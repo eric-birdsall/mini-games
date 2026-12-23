@@ -9,7 +9,7 @@ import "./tumbleTown.css";
 
 const TITLE = "Tumble Town";
 const HOW_TO =
-  "Ride a slow roller coaster through a toy-block world and knock it down! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. It hits whatever is under the circle in the middle of the screen. Drag a finger or move the mouse to look around, and tap or click to use the tool. Pick a place at the top: the ice kingdom, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD look around, Space uses the tool, 1, 2 and 3 pick a tool, 4, 5 and 6 pick a place, B builds it again, and Esc pauses and frees the mouse. On Xbox, either stick looks around, A uses the tool, X switches tools, and the pause menu picks a place.";
+  "Ride a slow roller coaster through a toy-block world and knock it down! Pick a tool at the bottom: the bouncy ball, the squeaky hammer or the mini tornado. It hits whatever is under the circle in the middle of the screen. Drag a finger or move the mouse to look around, and tap or click to use the tool. Pick a place at the top: the ice kingdom, the candy village or the space port. The green button builds everything again. Keyboard: arrows or WASD look around, Space uses the tool, 1, 2 and 3 pick a tool, 4, 5 and 6 pick a place, R builds it again, and Esc pauses and frees the mouse. On Xbox, either stick looks around, A uses the tool, X switches tools, and the pause menu picks a place.";
 const ICONS = {
   "Ice kingdom":
     '<svg viewBox="0 0 64 64"><path fill="#4687db" d="M6 23H21V35H43V23H58V58H6Z"/><path fill="#77dafa" d="M22 17H42V55H22Z"/><path fill="#906def" d="M2 24L13 6 25 24M19 18L32 0 45 18M39 24L51 6 62 24"/><path fill="white" d="M26 58V47Q32 36 38 47V58M32 21L38 29 32 37 26 29"/></svg>',
@@ -76,7 +76,7 @@ function open() {
     </section>
     <nav class="tt-tools" aria-label="Choose a tool">
       ${TOOLS.map((t, i) => iconButton(t, "data-tool", i, i === 0, i + 1)).join("")}
-      <button type="button" class="tt-again" data-again aria-label="Build it again" title="Build it again">${ICONS["Build it again"]}<kbd aria-hidden="true">B</kbd></button>
+      <button type="button" class="tt-again" data-again aria-label="Build it again" title="Build it again">${ICONS["Build it again"]}<kbd aria-hidden="true">R</kbd></button>
     </nav>
     ${pauseScreen(TITLE, HOW_TO)}`;
   document.body.append(dialog);
@@ -204,6 +204,8 @@ function open() {
   }
 
   dialog.padPlaying = () => state === "playing";
+  // X switches tools with T, because R builds everything again.
+  dialog.padKeys = { pump: ["t", "KeyT"] };
   for (const b of all("place")) b.onclick = () => setPlace(+b.dataset.place);
   for (const b of all("pause-place"))
     b.onclick = () => {
@@ -225,6 +227,29 @@ function open() {
     else if (performance.now() - lockLost > 300) resume();
   });
 
+  // The tool and rebuild buttons are for fingers; a mouse player uses the keys
+  // on them. A mouse press there counts as one on the game behind.
+  const tools = dialog.querySelector(".tt-tools");
+  let mouseDown = false;
+  tools.addEventListener("pointerdown", (event) => {
+    mouseDown = event.pointerType === "mouse";
+    if (!mouseDown || event.button !== 0 || state !== "playing") return;
+    lockMouse();
+    useAtAim();
+  });
+  // Keep the keyboard on the game, too.
+  tools.addEventListener("mousedown", (event) => {
+    if (mouseDown) event.preventDefault();
+  });
+  tools.addEventListener(
+    "click",
+    (event) => {
+      // Enter on a focused button and scripts have no `detail`.
+      if (mouseDown && event.detail) event.stopPropagation();
+    },
+    true,
+  );
+
   // After a click on a button, hand the keyboard back to the game, so Space
   // uses the tool instead of pressing that button again. (Keyboard presses
   // have no `detail`, so tabbing through the buttons still works.)
@@ -244,7 +269,7 @@ function open() {
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) useAtAim();
-    } else if (event.code === "KeyR") {
+    } else if (event.code === "KeyT") {
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) setTool((scene.tool + 1) % TOOLS.length);
@@ -252,7 +277,7 @@ function open() {
       setTool(+event.code.slice(-1) - 1);
     } else if (/^(Digit|Numpad)[4-6]$/.test(event.code)) {
       if (!event.repeat) setPlace(+event.code.slice(-1) - 4);
-    } else if (event.code === "KeyB") {
+    } else if (event.code === "KeyR") {
       if (!event.repeat) scene.rebuild();
     }
   });

@@ -23,6 +23,8 @@
 // while steering input should go to the game rather than to its buttons.
 // `padFaces = () => boolean` is true while Y X B A should press the arrow
 // keys ↑ ← → ↓ instead (Firefly Recall's diamond); Menu still pauses.
+// `padKeys = { pump: [key, code] }` sends another key than KEYS does for a
+// control (Tumble Town: X switches tools with T, as R resets).
 // `padSeats = () => boolean` is true while the game reads every controller
 // itself (Leaf Piles' four-player mode, Sumo Wrestling); the bridge then stays out of it.
 
@@ -160,7 +162,7 @@ export class PadBridge {
     return items.includes(el) ? el : null;
   }
   key(name, down) {
-    const [key, code] = KEYS[name];
+    const [key, code] = this.root.padKeys?.[name] || KEYS[name];
     if (down === this.held.has(name)) return;
     if (down) this.held.add(name);
     else this.held.delete(name);

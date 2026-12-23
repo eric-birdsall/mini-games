@@ -226,6 +226,8 @@
 }
 
 /* The crosshair is the cursor; the pointer only shows over buttons. */
-.tumble-town > canvas {
+.tumble-town > canvas,
+.tumble-town .tt-tools,
+.tumble-town .tt-tools button {
   cursor: none;
 }
