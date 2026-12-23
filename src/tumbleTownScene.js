@@ -18,7 +18,7 @@ export const TOOLS = ["Bouncy ball", "Squeaky hammer", "Mini tornado"];
 
 // The ride: metres per second on the flat, how far ahead the rider can knock
 // things down, and where the ride begins (just outside the front gate).
-const RIDE_SPEED = 3;
+const RIDE_SPEED = 1.5;
 const REACH = 38;
 const RIDE_START = 0.985;
 // Past this many moving blocks, knock-on bumps stop waking more of them (the
@@ -81,7 +81,8 @@ export function createTumbleTownScene(canvas) {
       angularDamping: 0.19,
     });
     b.width = width;
-    b.index = blocks.length;
+    // Which drawn block this is. (Not `index`: cannon-es sets that itself.)
+    b.slot = blocks.length;
     // On the ride a block only joins the physics world when it's needed.
     if (!riding) world.addBody(b);
     b.sleep();
@@ -533,7 +534,7 @@ export function createTumbleTownScene(canvas) {
       transform.quaternion.copy(b.quaternion);
       transform.scale.set(b.width, 0.999, 0.999);
       transform.updateMatrix();
-      brick.setMatrixAt(b.index, transform.matrix);
+      brick.setMatrixAt(b.slot, transform.matrix);
     }
     if (moved) {
       brick.instanceMatrix.needsUpdate = true;
