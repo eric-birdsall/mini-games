@@ -69,6 +69,7 @@ import { installFoodFinder } from "./foodFinder.js";
 import { installFireIce } from "./fireIce.js";
 import { installSeaSweeper } from "./seaSweeper.js";
 import { installTumbleTown } from "./tumbleTown.js";
+import { installCircuitCity } from "./circuitCity.js";
 import { installKiteDay } from "./kiteDay.js";
 import { PadBridge, activeGame } from "./padBridge.js";
 import { weaponBlockReason } from "../shared/combat.js";
@@ -1431,6 +1432,7 @@ installFireIce(selectedAvatar);
 installSeaSweeper(() => botLevel, selectedAvatar);
 installKiteDay(() => botLevel, selectedAvatar);
 installTumbleTown();
+installCircuitCity();
 // Picking a standalone game selects it; Start opens it (see `launchers`).
 document.querySelectorAll("#home [data-game]").forEach((entry) => {
   if (GAMES[entry.dataset.game] || !entry.onclick) return;

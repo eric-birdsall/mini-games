@@ -1,0 +1,541 @@
+.circuit-city {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: linear-gradient(#141a4a, #2c357e 42%, #26307a);
+  color: #29163f;
+  font-family: "Fredoka", "Arial Rounded MT Bold", system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+.circuit-city [hidden] {
+  display: none !important;
+}
+
+.cc-sky {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 34%;
+  opacity: 0.75;
+}
+.cc-sky .w {
+  fill: #20275f;
+  transition: fill 0.5s;
+}
+.cc-sky .w.lit {
+  fill: #ffdf6b;
+}
+
+.cc-board {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+}
+
+/* The pieces */
+.circuit-city .part {
+  cursor: grab;
+}
+.circuit-city .part.held .body {
+  transform: scale(1.08) translateY(-6px);
+}
+.circuit-city .part.leaving {
+  opacity: 0.45;
+}
+.circuit-city .part.wiggle .body {
+  animation: cc-wiggle 0.4s;
+}
+.circuit-city :is(.heat, .notes) {
+  display: none;
+}
+.circuit-city .part.warm .heat {
+  display: inline;
+  animation: cc-rise 0.9s infinite;
+}
+.circuit-city .part.warm .body {
+  animation: cc-wiggle 0.5s infinite;
+}
+.circuit-city .buzzer.on .notes {
+  display: inline;
+  animation: cc-rise 1s infinite;
+}
+.circuit-city .buzzer.on .drum {
+  transform-origin: 0 -3px;
+  animation: cc-thump 0.52s infinite;
+}
+.circuit-city .knob {
+  transform: translateX(-26px);
+  transition: transform 0.12s;
+}
+.circuit-city .switch.on .knob {
+  transform: translateX(26px);
+}
+.circuit-city .switch.on .cap {
+  fill: #6dea8c;
+}
+.circuit-city .down .press {
+  transform: translateY(8px) scale(0.96);
+}
+.circuit-city .dial {
+  transition: transform 0.15s;
+}
+
+/* The metal dots */
+.circuit-city .dot {
+  cursor: crosshair;
+}
+.circuit-city .ring {
+  fill: #ffe25e;
+  opacity: 0;
+}
+.circuit-city .dot:is(.picked, .over) .ring {
+  opacity: 0.9;
+}
+.circuit-city .dot.picked .ring {
+  animation: cc-pulse 0.8s infinite;
+}
+@media (hover: hover) {
+  .circuit-city .dot:hover .ring {
+    opacity: 0.55;
+  }
+}
+
+/* The wires */
+.circuit-city .wire path {
+  fill: none;
+  stroke-linecap: round;
+}
+.circuit-city .wire .under {
+  stroke: #10153d;
+  stroke-width: 17;
+  opacity: 0.55;
+}
+.circuit-city .wire .lead {
+  stroke-width: 11;
+}
+.circuit-city .wire .flow {
+  display: none;
+  stroke: #fffbd0;
+  stroke-width: 9;
+  stroke-dasharray: 0.1 29.9;
+}
+.circuit-city .wire.live .flow {
+  display: inline;
+}
+.circuit-city .wire.warm .lead {
+  stroke: #ff7a5c;
+}
+.circuit-city :is(.wire, .dot) {
+  pointer-events: all;
+}
+.circuit-city .snip {
+  cursor: pointer;
+  animation: cc-pop 0.2s;
+}
+.circuit-city .snip > * {
+  pointer-events: none;
+}
+
+/* Where a project's pieces and wires go */
+.circuit-city .ghost {
+  opacity: 0.36;
+  pointer-events: none;
+}
+.circuit-city .ghost > .spot {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-dasharray: 14 12;
+}
+.circuit-city .hint {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 1 16;
+  opacity: 0.4;
+  pointer-events: none;
+}
+.circuit-city .hint.first {
+  stroke: #ffe25e;
+  stroke-width: 9;
+  opacity: 1;
+  animation: cc-march 0.6s linear infinite;
+}
+
+/* Buttons over the board */
+.cc-bar {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.cc-bar > * {
+  pointer-events: auto;
+}
+.circuit-city .cc-round {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(46px, 7.5vmin, 64px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 32%;
+  background: #fffdf4;
+  box-shadow: 0 5px #0f1440;
+  color: #33406b;
+  font: 800 clamp(1rem, 3vmin, 1.5rem) system-ui;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.circuit-city .cc-round > svg {
+  width: 62%;
+}
+.circuit-city .cc-round:disabled {
+  opacity: 0.45;
+}
+.circuit-city .cc-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: clamp(46px, 7.5vmin, 64px);
+  margin: 0 auto;
+  padding: 6px 22px 6px 14px;
+  border: 0;
+  border-radius: 99px;
+  background: #ffe25e;
+  box-shadow: 0 5px #a87a10;
+  color: #29163f;
+  font:
+    600 clamp(15px, 2.5vmin, 22px) / 1.15 "Fredoka",
+    "Arial Rounded MT Bold",
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  cursor: pointer;
+}
+.cc-prompt svg {
+  flex: none;
+  width: 34px;
+}
+.circuit-city button:focus-visible {
+  outline: 5px solid #ff5ab4;
+  outline-offset: 3px;
+}
+.circuit-city .cc-round > kbd {
+  position: absolute;
+  bottom: -20px;
+  left: 50%;
+  min-width: 24px;
+  padding: 3px 5px;
+  border: 2px solid #33406b;
+  border-radius: 7px;
+  background: #fff;
+  color: #29163f;
+  font: 800 12px/1 system-ui;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .circuit-city .cc-round > kbd {
+    display: none;
+  }
+}
+
+.cc-tray {
+  position: absolute;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  gap: clamp(4px, 1vw, 12px);
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 8px;
+  border: 0;
+  border-radius: 24px;
+  background: #fffdf4ee;
+  box-shadow: 0 6px #0f1440;
+  transform: translateX(-50%);
+  touch-action: none;
+}
+.circuit-city .cc-tray button {
+  flex: 0 1 auto;
+  width: clamp(76px, 11vw, 142px);
+  min-width: 0;
+  padding: clamp(4px, 1vmin, 10px);
+  border: 0;
+  border-radius: 18px;
+  background: #cfd8f1;
+  cursor: grab;
+  touch-action: none;
+}
+.cc-tray svg {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+.cc-tray button.wanted {
+  background: #ffe25e;
+  animation: cc-bounce 0.9s infinite;
+}
+.cc-tray.open {
+  outline: 5px dashed #fff;
+  outline-offset: 4px;
+}
+.cc-tray.bin {
+  background: #ffb7bd;
+}
+
+.circuit-city .cc-next {
+  position: absolute;
+  z-index: 1;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: 24%;
+  width: clamp(76px, 14vmin, 124px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #35c96f;
+  box-shadow: 0 7px #167a3f;
+  color: #fff;
+  cursor: pointer;
+  animation: cc-bounce 1s infinite;
+}
+.cc-next svg {
+  width: 56%;
+}
+
+/* The project book */
+.cc-book {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: safe center;
+  overflow: auto;
+  padding: 84px 16px 20px;
+  background: #141a4aee;
+  touch-action: pan-y;
+}
+.cc-cards {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 14px;
+  width: min(1080px, 100%);
+}
+.circuit-city .cc-cards button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: 24px;
+  background: #fffdf4;
+  box-shadow: 0 6px #0a0e30;
+  color: #7b4bd1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.circuit-city .cc-cards button[aria-pressed="true"] {
+  background: #fff0a6;
+}
+.cc-cards button > svg {
+  width: 60%;
+}
+.cc-cards b {
+  position: absolute;
+  top: 8px;
+  left: 14px;
+  font-size: clamp(18px, 3vmin, 28px);
+}
+.cc-cards span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4%;
+  width: 88%;
+  margin-top: 16%;
+}
+.cc-cards span svg {
+  width: 46%;
+}
+.cc-cards i {
+  position: absolute;
+  top: 2px;
+  right: 10px;
+  color: #d9dced;
+  font-size: clamp(24px, 5vmin, 40px);
+  font-style: normal;
+}
+.cc-cards .star i {
+  color: #ffb400;
+}
+.circuit-city .cc-book > .cc-round {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .cc-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .cc-bar {
+    flex-wrap: wrap;
+  }
+  .circuit-city .cc-prompt {
+    order: 9;
+    width: 100%;
+    border-radius: 24px;
+  }
+  .cc-bar > [data-undo] {
+    margin-left: auto;
+  }
+  .cc-tray {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: calc(100% - 16px);
+  }
+  .circuit-city .cc-tray button {
+    width: 100%;
+  }
+  /* In the tray's empty corner, clear of the board. */
+  .circuit-city .cc-next {
+    right: 26px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: 64px;
+  }
+}
+/* A phone on its side: keep the bars slim so the board stays big. */
+@media (max-height: 480px) {
+  .circuit-city .cc-tray button {
+    width: clamp(60px, 9vw, 84px);
+    padding: 2px 6px;
+  }
+  .cc-tray {
+    padding: 5px;
+  }
+}
+
+.cc-hand {
+  position: absolute;
+  top: -8px;
+  left: -26px;
+  width: 58px;
+  pointer-events: none;
+  will-change: transform;
+}
+.cc-hand svg {
+  display: block;
+  transform-origin: 45% 10%;
+}
+.cc-hand.grab svg {
+  transform: scale(0.84);
+}
+
+.cc-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cc-confetti > * {
+  position: absolute;
+  top: -40px;
+  color: var(--c);
+  font-size: 34px;
+  animation: cc-fall var(--t) var(--d) ease-in both;
+}
+.cc-confetti i {
+  width: 13px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--c);
+}
+
+@keyframes cc-wiggle {
+  25% {
+    transform: rotate(-4deg);
+  }
+  75% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes cc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes cc-thump {
+  50% {
+    transform: scale(1.1);
+  }
+}
+@keyframes cc-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes cc-pop {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cc-march {
+  to {
+    stroke-dashoffset: -17;
+  }
+}
+@keyframes cc-bounce {
+  50% {
+    transform: translateY(-9px);
+  }
+}
+@keyframes cc-fall {
+  to {
+    transform: translate(var(--x), 110vh) rotate(540deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .circuit-city *,
+  .cc-confetti {
+    animation: none !important;
+  }
+  .cc-confetti {
+    display: none;
+  }
+}

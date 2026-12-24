@@ -46,6 +46,7 @@ export const HOME_LINKS = [
   { id: "bocce", name: "Bocce Ball", image: mode("bocce.jpg") },
   { id: "boulders", name: "Boulder Dash", image: mode("boulder-dash.jpg") },
   { id: "breakout", name: "Breakout", image: mode("breakout.png") },
+  { id: "circuitcity", name: "Circuit City", image: mode("circuit-city.jpg") },
   { id: "cometdash", name: "Comet Dash", image: mode("comet-dash.jpg") },
   {
     id: "fireice",

@@ -316,7 +316,7 @@ Input handling was checked with synthetic standard Xbox button/axis samples and 
 
 ### Controller in the standalone games
 
-Slipstream, Firefly Recall, Roof Catch, Loop & Glide, Pond Fishing, Target Blaster, River Crossing, Racetrack Builder, Backyard Apple Catch, Pool Noodle Chop, Backyard Flier, Pipe Crane, Perch Hop, Acorn Drop, Backyard Fling, Perfect Pizza, Leaf Piles, Paper Plane Pitch, Big Bad Burger, Shoo Away, Animal Patrol, Comet Dash, Pop Patrol, Kickabout, Skee Ball, Bocce Ball, Kubb, Lantern Trail, Puck Clash, Sink or Float, Look & Find, Fire & Ice, Sea Sweeper, Kite Day and Tumble Town run in their own overlays. While one is open, `src/padBridge.js` owns the controller (the menus behind it don't move) and turns it into the keys the game already uses:
+Slipstream, Firefly Recall, Roof Catch, Loop & Glide, Pond Fishing, Target Blaster, River Crossing, Racetrack Builder, Backyard Apple Catch, Pool Noodle Chop, Backyard Flier, Pipe Crane, Perch Hop, Acorn Drop, Backyard Fling, Perfect Pizza, Leaf Piles, Paper Plane Pitch, Big Bad Burger, Shoo Away, Animal Patrol, Comet Dash, Pop Patrol, Kickabout, Skee Ball, Bocce Ball, Kubb, Lantern Trail, Puck Clash, Sink or Float, Look & Find, Fire & Ice, Sea Sweeper, Kite Day and Tumble Town, Circuit City run in their own overlays. While one is open, `src/padBridge.js` owns the controller (the menus behind it don't move) and turns it into the keys the game already uses:
 
 | Xbox               | During play                                                                                                                                                                                                                                                                      | On a start, pause or results screen               |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -332,6 +332,8 @@ A game opens with its main button highlighted, not "Back to games". In Firefly R
 **Apple Catch and Pool Noodle Chop:** choose **2 players** to use two controllers, one per player (leftmost and rightmost stations). Apple Catch uses each stick / D-pad; Pool Noodle uses A / RT. Either controller can pause with B / Menu. Keyboard and split-screen touch remain available. A disconnected controller keeps its seat when it reconnects.
 
 **Tumble Town:** either stick / D-pad looks around from the ride, and the crosshair stays in the middle. A / RT uses the tool there, X / LT switches tools and Y swaps the coaster and the helicopter. The pause screen (B / Menu) picks a place and Restart builds it again.
+
+**Circuit City:** either stick / D-pad moves a hand that settles onto the nearest dot or piece. Hold A / RT to grab and drag (or to hold a button down), tap it to flip a switch, press an on-screen button or start and finish a wire. X / LT removes what is under the hand, Y opens the project book and B / Menu pauses.
 
 **Kite Day:** choose **2 players** and each controller flies its own kite (stick steers, hold A / RT to reel, X / LT tugs; B / Menu pauses). On the keyboard player one uses A / D and Space, player two ← / → and ↑.
 
@@ -1013,6 +1015,19 @@ Open **Game → Tumble Town** to knock down toy-block buildings. It's a sandbox 
 Each place's blocks and track are in `src/iceCastle.js`, `src/candyVillage.js` and `src/spacePort.js` (shared helpers in `src/rideTrack.js`). `tests/tumblePlaces.test.js` checks that nothing floats or overlaps and that no ride or flight touches a block or the track. Only blocks next to something moving are in the physics world; the rest wait in a grid until something comes near. Phones and tablets run a lighter version (simpler light, fewer shadow redraws, fewer blocks falling at once), and any device draws less sharply if it can't keep up.
 
 The ride, tools and physics are in `src/tumbleTownScene.js` (three.js and cannon-es) and the screen in `src/tumbleTown.js`. It came from Wreck and Relax's Kids Mode.
+
+### Circuit City
+
+Open **Game → Circuit City** for a snap-together electricity kit. Drag pieces onto the board (or tap one to drop it on), join their metal dots with wires, and when there's a whole loop the lights glow, the fan spins, the music box plays and the town behind the board lights up. No score, no timer, and every prompt is spoken; tap it to hear it again.
+
+- **Pieces:** battery, light (tap for another color), switch (tap), button (hold), fan, music box and dimmer knob (tap for three settings). Up to 24 on the board.
+- **Wires:** drag from one dot to another or onto a piece, or tap one dot and then the other. Tap a wire and then its scissors to take it off. Dots of light run along a wire the way the electricity goes.
+- **Real electricity:** lights in one loop share and glow softly, lights in their own loops are all bright, two batteries push harder, and a fan spins the other way when the battery is turned round. A battery wired straight to itself gets warm and says so; nothing breaks.
+- **Projects** (the book button): nine, from a first light to a city party. See-through shapes and dotted lines show one way to build each, but any build that works earns the star. The first visit opens project 1; later visits open your own free build, which is saved on the device.
+- **Tidying up:** drag a piece back to the tray to put it away. Undo steps back up to 40 changes and the broom clears the board (undo brings it back).
+- **Keyboard:** arrows or WASD move the hand, Space grabs, taps and holds, X removes, U is undo, C clears, B opens the book, N goes to the next project and Esc pauses.
+
+The circuit solver, projects and spoken lines are in `shared/circuitCity.js` (tested in `tests/circuitCity.test.js`, including building every project by following its prompts), the game in `src/circuitCity.js` and the drawings in `src/circuitCityArt.js`. After changing a line, record the voice again with `tools/make_circuit_voice.py`.
 
 ### Kubb · Viking Chess
 
